@@ -1,0 +1,287 @@
+[
+ {
+  "id": "dro-h21k-3c",
+  "kilde": "H21-k 3c",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "K(x) = 0,1x² + 14x + 200. Hva er A′(x) (enhetskostnad derivert)?",
+  "riktig": "A′(x) = 0,1 − 200/x²",
+  "feil": [
+   "A′(x) = 0,2x + 14",
+   "A′(x) = 0,1 + 200/x²",
+   "A′(x) = 0,1x + 14 + 200/x"
+  ],
+  "hint": "A = K/x, deriver ledd for ledd",
+  "losning": "A = 0,1x + 14 + 200/x\nA′ = 0,1 − 200/x²"
+ },
+ {
+  "id": "dro-h21k-3d",
+  "kilde": "H21-k 3d",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "K(x) = 0,1x² + 14x + 200. Hvilken x gir minst enhetskostnad?",
+  "riktig": "x ≈ 44,7",
+  "feil": [
+   "x ≈ 70",
+   "x = 2000",
+   "x ≈ 14,1"
+  ],
+  "hint": "A′(x) = 0",
+  "losning": "0,1 − 200/x² = 0 ⇒ x² = 2000 ⇒ x ≈ 44,7\nA′ < 0 før, > 0 etter ⇒ minimum"
+ },
+ {
+  "id": "dro-h20-2b",
+  "kilde": "H20 2b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "K(x) = 2x² + 50 000x + 150 000. Kostnadsoptimal mengde?",
+  "riktig": "x ≈ 273,9",
+  "feil": [
+   "x = 75 000",
+   "x = 12 500",
+   "x ≈ 387,3"
+  ],
+  "hint": "Kostnadsoptimal = minst enhetskostnad A = K/x",
+  "losning": "A′ = 2 − 150 000/x² = 0 ⇒ x = √75 000 ≈ 273,9"
+ },
+ {
+  "id": "dro-h20-2e",
+  "kilde": "H20 2e",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Samme K(x). Laveste pris uten tap på lang sikt?",
+  "riktig": "≈ 51 095 kr",
+  "feil": [
+   "50 000 kr",
+   "≈ 51 643 kr",
+   "≈ 1 095 kr"
+  ],
+  "hint": "p_min = minste enhetskostnad A(x*)",
+  "losning": "A(273,9) = 547,7 + 50 000 + 547,7 ≈ 51 095 kr"
+ },
+ {
+  "id": "dro-h20-2g",
+  "kilde": "H20 2g",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "π(x) = −102x² + 70 000x − 150 000. Vinningsoptimal x?",
+  "riktig": "x ≈ 343,1",
+  "feil": [
+   "x ≈ 686,3",
+   "x ≈ 171,6",
+   "x = 1200"
+  ],
+  "hint": "π′(x) = 0",
+  "losning": "π′ = −204x + 70 000 = 0 ⇒ x ≈ 343,1"
+ },
+ {
+  "id": "dro-h21-3e",
+  "kilde": "H21 3e",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "π(p) = 675p·ln(50/p) − 25p. Profittmaksimerende pris?",
+  "riktig": "p ≈ 17,73",
+  "feil": [
+   "p = 50",
+   "p ≈ 18,39",
+   "p ≈ 26,04"
+  ],
+  "hint": "π′(p) = 0, (ln(50/p))′ = −1/p",
+  "losning": "π′ = 675(ln(50/p) − 1) − 25 = 0\nln(50/p) = 1 + 25/675 ⇒ p = 50/e^1,037 ≈ 17,73"
+ },
+ {
+  "id": "dro-h22-2c",
+  "kilde": "H22 2c",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "π(x) = −1,07x² + 125x − 400 000. Stasjonært punkt?",
+  "riktig": "Toppunkt x ≈ 58,4, π ≈ −396 349 (tap)",
+  "feil": [
+   "Bunnpunkt x ≈ 58,4",
+   "Toppunkt x ≈ 116,8, π ≈ 0",
+   "Toppunkt x ≈ 58,4, π ≈ 396 349"
+  ],
+  "hint": "π′ = 0, fortegn på π′ før/etter",
+  "losning": "π′ = −2,14x + 125 = 0 ⇒ x ≈ 58,4\nπ′ + før, − etter ⇒ toppunkt\nπ(58,4) ≈ −396 349"
+ },
+ {
+  "id": "dro-h22-2e",
+  "kilde": "H22 2e",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "π(x) = −x³ + 45x² + 525x − 25 000, 0 ≤ x ≤ 300. Profittmaks x?",
+  "riktig": "x = 35",
+  "feil": [
+   "x = 15",
+   "x = −5",
+   "x = 300"
+  ],
+  "hint": "π′ = 0, sjekk også endepunktene",
+  "losning": "−3x² + 90x + 525 = 0 ⇒ x² − 30x − 175 = 0\nx = 35 (x = −5 forkastes)\nπ(35) = 5625 > π(0), π(300) ⇒ globalt maks"
+ },
+ {
+  "id": "dro-h22-2f",
+  "kilde": "H22 2f",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "π(x) = −x³ + 45x² + 525x − 25 000. Vendepunkt og krumning?",
+  "riktig": "x = 15: konveks for x < 15, konkav for x > 15",
+  "feil": [
+   "x = 15: konkav for x < 15, konveks for x > 15",
+   "x = 35: konveks før, konkav etter",
+   "Ingen vendepunkt"
+  ],
+  "hint": "π″ = 0, fortegn på π″",
+  "losning": "π″ = −6x + 90 = 0 ⇒ x = 15\nπ″ > 0 for x < 15 (konveks), < 0 for x > 15 (konkav)"
+ },
+ {
+  "id": "dro-h20k-2b",
+  "kilde": "H20-k 2b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "x(p) = 2500 − 0,000002p². Finn priselastisiteten E_p.",
+  "riktig": "E_p = −0,000004p²/(2500 − 0,000002p²)",
+  "feil": [
+   "E_p = −0,000004p/(2500 − 0,000002p²)",
+   "E_p = −0,000004p²",
+   "E_p = (2500 − 0,000002p²)/(−0,000004p²)"
+  ],
+  "hint": "E_p = x′(p)·p/x(p)",
+  "losning": "x′ = −0,000004p\nE_p = −0,000004p·p/(2500 − 0,000002p²)"
+ },
+ {
+  "id": "dro-h20k-2c",
+  "kilde": "H20-k 2c",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Samme x(p). Over hvilken pris er etterspørselen elastisk?",
+  "riktig": "p > 20 412",
+  "feil": [
+   "p > 35 355",
+   "p > 25 000",
+   "p > 14 434"
+  ],
+  "hint": "Elastisk: |E_p| > 1",
+  "losning": "0,000004p² > 2500 − 0,000002p²\n0,000006p² > 2500 ⇒ p > 20 412"
+ },
+ {
+  "id": "dro-h21k-3e",
+  "kilde": "H21-k 3e",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "x(p) = 2000 − 0,3p². E_p når p = 35?",
+  "riktig": "E_p ≈ −0,45",
+  "feil": [
+   "E_p = −21",
+   "E_p ≈ −2,22",
+   "E_p ≈ 0,45"
+  ],
+  "hint": "E_p = x′(p)·p/x(p)",
+  "losning": "E_p = −0,6p·p/(2000 − 0,3p²) = −735/1632,5 ≈ −0,45\nUelastisk"
+ },
+ {
+  "id": "dro-h21k-3f",
+  "kilde": "H21-k 3f",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "x(p) = 2000 − 0,3p². Hvilken pris gir E_p = −1?",
+  "riktig": "p ≈ 47,14",
+  "feil": [
+   "p ≈ 81,65",
+   "p ≈ 57,74",
+   "p ≈ 33,33"
+  ],
+  "hint": "Sett E_p = −1 og løs",
+  "losning": "−0,6p² = −(2000 − 0,3p²) ⇒ 0,9p² = 2000 ⇒ p ≈ 47,14"
+ },
+ {
+  "id": "dro-h22k-3c",
+  "kilde": "H22-k 3c",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "I(x) = 3600x − 2,5x³ og π(x) = −2,5x³ + 2700x − 5000. Variable kostnader per enhet?",
+  "riktig": "900 kr",
+  "feil": [
+   "2700 kr",
+   "3600 kr",
+   "5000 kr"
+  ],
+  "hint": "K = I − π",
+  "losning": "K = 3600x − 2700x + 5000 = 900x + 5000 ⇒ 900 kr per enhet"
+ },
+ {
+  "id": "dro-h22k-3d",
+  "kilde": "H22-k 3d",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "π(x) = −2,5x³ + 2700x − 5000. Profittmaksimerende x?",
+  "riktig": "x ≈ 18,97",
+  "feil": [
+   "x = 360",
+   "x ≈ 32,86",
+   "x ≈ 13,42"
+  ],
+  "hint": "π′(x) = 0",
+  "losning": "π′ = −7,5x² + 2700 = 0 ⇒ x = √360 ≈ 18,97"
+ },
+ {
+  "id": "dro-h22k-3e",
+  "kilde": "H22-k 3e",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "π(x) = −2,5x³ + 2700x − 5000, x ≥ 0. Vendepunkt?",
+  "riktig": "x = 0; konkav for alle x > 0",
+  "feil": [
+   "x = 18,97; konkav før, konveks etter",
+   "x = 0; konveks for x > 0",
+   "Ingen vendepunkt, konveks"
+  ],
+  "hint": "π″ = 0",
+  "losning": "π″ = −15x = 0 ⇒ x = 0\nπ″ < 0 for x > 0 ⇒ konkav"
+ },
+ {
+  "id": "dro-h22k-3f",
+  "kilde": "H22-k 3f",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "K(x) = 20x² + 1000x + 5000, p(x) = 3600 − 2,5x². Pris der enhetskostnaden er minst?",
+  "riktig": "2975 kr",
+  "feil": [
+   "15,81 kr",
+   "3600 kr",
+   "3560 kr"
+  ],
+  "hint": "Finn x der A′ = 0, sett inn i p(x)",
+  "losning": "A′ = 20 − 5000/x² = 0 ⇒ x² = 250\np = 3600 − 2,5·250 = 2975 kr"
+ },
+ {
+  "id": "dro-h1-47a",
+  "kilde": "Hefte 1 opp. 47a",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "K(x) = 0,002x² + 10x + 800, 0 ≤ x ≤ 880. Hvor er kostnadene minst?",
+  "riktig": "x = 0",
+  "feil": [
+   "x = −2500",
+   "x = 880",
+   "x = 2500"
+  ],
+  "hint": "Sjekk fortegnet til K′ i hele definisjonsområdet",
+  "losning": "K′ = 0,004x + 10 > 0 for alle x ≥ 0\nK er voksende ⇒ minst i x = 0"
+ },
+ {
+  "id": "dro-h1-47c",
+  "kilde": "Hefte 1 opp. 47c",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "K(x) = 0,002x² + 10x + 800, I(x) = −0,002x² + 26x, 0 ≤ x ≤ 880. Størst overskudd?",
+  "riktig": "x = 880",
+  "feil": [
+   "x = 2000",
+   "x = 4000",
+   "x = 0"
+  ],
+  "hint": "π′ = 0 – men ligger løsningen i definisjonsområdet?",
+  "losning": "π = −0,004x² + 16x − 800\nπ′ = 0 ⇒ x = 2000, utenfor [0, 880]\nπ′ > 0 i hele området ⇒ maks i x = 880"
+ }
+]

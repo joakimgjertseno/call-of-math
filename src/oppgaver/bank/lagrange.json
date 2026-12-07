@@ -1,0 +1,182 @@
+[
+ {
+  "id": "lag-h20-3b",
+  "kilde": "H20 3b",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "π(x,y) = −102x² − 100y² − 200xy + 70 000x + 69 000y − 350 000. Optimal x?",
+  "riktig": "x = 250",
+  "feil": [
+   "x = 345",
+   "x = 95",
+   "x ≈ 343"
+  ],
+  "hint": "π_x = 0 og π_y = 0, løs likningssettet",
+  "losning": "π_x: −204x − 200y + 70 000 = 0\nπ_y: −200x − 200y + 69 000 = 0\nTrekk fra: −4x + 1000 = 0 ⇒ x = 250, y = 95"
+ },
+ {
+  "id": "lag-h21-4b",
+  "kilde": "H21 4b",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "π = −2Q₁² − Q₂² + Q₁Q₂ + 80Q₁ + 65Q₂ − 1000. Q₁ = ?",
+  "riktig": "Q₁ ≈ 32,14",
+  "feil": [
+   "Q₁ = 20",
+   "Q₁ ≈ 48,57",
+   "Q₁ = 22,5"
+  ],
+  "hint": "π₁ = 0 og π₂ = 0",
+  "losning": "−4Q₁ + Q₂ + 80 = 0 ⇒ Q₂ = 4Q₁ − 80\nQ₁ − 2Q₂ + 65 = 0 ⇒ −7Q₁ + 225 = 0\nQ₁ ≈ 32,14, Q₂ ≈ 48,57"
+ },
+ {
+  "id": "lag-h21-4d",
+  "kilde": "H21 4d",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Samme π med bibetingelse Q₁ + Q₂ = 50. Q₁ = ?",
+  "riktig": "Q₁ = 20,625",
+  "feil": [
+   "Q₁ = 29,375",
+   "Q₁ = 25",
+   "Q₁ ≈ 32,14"
+  ],
+  "hint": "Lagrange: π₁ = π₂ = λ",
+  "losning": "−4Q₁ + Q₂ + 80 = Q₁ − 2Q₂ + 65\n−5Q₁ + 3Q₂ + 15 = 0, Q₂ = 50 − Q₁\n−8Q₁ + 165 = 0 ⇒ Q₁ = 20,625"
+ },
+ {
+  "id": "lag-h20k-3b",
+  "kilde": "H20-k 3b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "N = 10x^0,3·y^0,7 med 30x + 80y = 1000. x = ?",
+  "riktig": "x = 10",
+  "feil": [
+   "x = 8,75",
+   "x ≈ 33,33",
+   "x = 3"
+  ],
+  "hint": "Cobb-Douglas: budsjettandel = eksponent / sum av eksponenter",
+  "losning": "30x = 0,3·1000 ⇒ x = 10\n80y = 0,7·1000 ⇒ y = 8,75"
+ },
+ {
+  "id": "lag-h22-3c",
+  "kilde": "H22 3c",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "u = 30x^0,2·y^0,8 med 10x + 25y = 300. y = ?",
+  "riktig": "y = 9,6",
+  "feil": [
+   "y = 6",
+   "y = 12",
+   "y = 2,4"
+  ],
+  "hint": "u_x/u_y = p_x/p_y",
+  "losning": "0,2u/x = 10λ, 0,8u/y = 25λ ⇒ 25y = 4·10x\n10x + 40x = 300 ⇒ x = 6, y = 9,6"
+ },
+ {
+  "id": "lag-h21k-4b",
+  "kilde": "H21-k 4b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "π = −0,1x² − 0,2y² − 0,2xy + 47x + 48y − 600. Optimal x?",
+  "riktig": "x = 230",
+  "feil": [
+   "x = 5",
+   "x = 235",
+   "x = 240"
+  ],
+  "hint": "π_x = 0 og π_y = 0",
+  "losning": "x + y = 235 og x + 2y = 240\n⇒ y = 5, x = 230"
+ },
+ {
+  "id": "lag-h21k-4d",
+  "kilde": "H21-k 4d",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "Samme π med x + y = 200. x = ?",
+  "riktig": "x = 195",
+  "feil": [
+   "x = 5",
+   "x = 200",
+   "x = 100"
+  ],
+  "hint": "Lagrange: π_x = π_y = λ",
+  "losning": "−0,2x − 0,2y + 47 = −0,2x − 0,4y + 48 ⇒ 0,2y = 1\ny = 5, x = 195"
+ },
+ {
+  "id": "lag-h22k-4a",
+  "kilde": "H22-k 4a",
+  "niva": 1,
+  "tid": 60,
+  "sporsmal": "u = x²y³. Du har (3, 6). Lønner det seg å bytte til (4, 5)?",
+  "riktig": "Ja, u(4,5) = 2000 > u(3,6) = 1944",
+  "feil": [
+   "Nei, u(4,5) = 2000 < 1944",
+   "Nei, u(4,5) = 1600",
+   "Likegyldig"
+  ],
+  "hint": "Regn ut nytten i begge punktene",
+  "losning": "u(3,6) = 9·216 = 1944\nu(4,5) = 16·125 = 2000 ⇒ ja"
+ },
+ {
+  "id": "lag-h22k-4b",
+  "kilde": "H22-k 4b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "u = x²y³ med 40x + 25y = 300. y = ?",
+  "riktig": "y = 7,2",
+  "feil": [
+   "y = 3",
+   "y = 4,8",
+   "y = 12"
+  ],
+  "hint": "Cobb-Douglas: 40x = (2/5)·300, 25y = (3/5)·300",
+  "losning": "40x = 120 ⇒ x = 3\n25y = 180 ⇒ y = 7,2"
+ },
+ {
+  "id": "lag-part1",
+  "kilde": "Hefte 3 (partiell derivasjon)",
+  "niva": 1,
+  "tid": 60,
+  "sporsmal": "f(x,y) = x²y + 3xy². Finn f_x.",
+  "riktig": "f_x = 2xy + 3y²",
+  "feil": [
+   "f_x = 2x + 3y²",
+   "f_x = 2xy + 6xy",
+   "f_x = x² + 6xy"
+  ],
+  "hint": "Deriver med hensyn på x, behandle y som konstant",
+  "losning": "f_x = 2x·y + 3·y² = 2xy + 3y²"
+ },
+ {
+  "id": "lag-part2",
+  "kilde": "Hefte 3 (partiell derivasjon)",
+  "niva": 1,
+  "tid": 60,
+  "sporsmal": "f(x,y) = e^(2x + y). Finn f_y.",
+  "riktig": "f_y = e^(2x + y)",
+  "feil": [
+   "f_y = 2e^(2x + y)",
+   "f_y = y·e^(2x + y − 1)",
+   "f_y = e^(2x)"
+  ],
+  "hint": "(e^u)′ = u′·e^u, her er u_y = 1",
+  "losning": "f_y = 1·e^(2x + y)"
+ },
+ {
+  "id": "lag-dtest",
+  "kilde": "Hefte 3 (klassifisering)",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "I et stasjonært punkt er f_xx = −2, f_yy = −4, f_xy = 1. Hva slags punkt?",
+  "riktig": "Lokalt maksimum",
+  "feil": [
+   "Lokalt minimum",
+   "Sadelpunkt",
+   "Kan ikke avgjøres"
+  ],
+  "hint": "D = f_xx·f_yy − (f_xy)². D > 0 og f_xx < 0 ⇒ maks",
+  "losning": "D = (−2)(−4) − 1² = 7 > 0, f_xx < 0 ⇒ lokalt maksimum"
+ }
+]

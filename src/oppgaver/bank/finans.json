@@ -1,0 +1,242 @@
+[
+ {
+  "id": "fin-h21-2a",
+  "kilde": "H21 2a",
+  "niva": 1,
+  "tid": 60,
+  "sporsmal": "90 000 kr til 0,35 % rente per måned i 5 år. Sluttverdi?",
+  "riktig": "≈ 110 990 kr",
+  "feil": [
+   "108 900 kr",
+   "≈ 124 160 kr",
+   "≈ 96 450 kr"
+  ],
+  "hint": "K·(1 + r)ⁿ, n = antall måneder",
+  "losning": "90 000·1,0035⁶⁰ ≈ 110 990 kr"
+ },
+ {
+  "id": "fin-h21-2b",
+  "kilde": "H21 2b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "60 000 vokser til 150 000 med kontinuerlig rente 5 %. Antall år?",
+  "riktig": "≈ 18,33 år",
+  "feil": [
+   "30 år",
+   "≈ 7,96 år",
+   "50 år"
+  ],
+  "hint": "K·e^(rt), ta ln",
+  "losning": "e^(0,05t) = 2,5 ⇒ t = ln2,5/0,05 ≈ 18,33 år"
+ },
+ {
+  "id": "fin-h21-2c",
+  "kilde": "H21 2c",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Serielån 2 mill, 25 år, 3 % årlig. Sum renter?",
+  "riktig": "780 000 kr",
+  "feil": [
+   "1 500 000 kr",
+   "800 000 kr",
+   "720 000 kr"
+  ],
+  "hint": "Avdrag fast = 2 mill/25. Renter av restgjeld hvert år: aritmetisk rekke",
+  "losning": "Avdrag 80 000\nRenter = 0,03·80 000·(25 + 24 + … + 1) = 2400·325 = 780 000 kr"
+ },
+ {
+  "id": "fin-h21-2d",
+  "kilde": "H21 2d",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Regn ut Σ 1,01^i fra i = 50 til 133",
+  "riktig": "≈ 214,91",
+  "feil": [
+   "≈ 275,61",
+   "≈ 212,78",
+   "84"
+  ],
+  "hint": "Geometrisk: S = a₁(kⁿ − 1)/(k − 1). Antall ledd = 133 − 50 + 1",
+  "losning": "84 ledd, a₁ = 1,01⁵⁰, k = 1,01\nS = 1,01⁵⁰(1,01⁸⁴ − 1)/0,01 ≈ 214,91"
+ },
+ {
+  "id": "fin-h20-4b",
+  "kilde": "H20 4b",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "2 321 429 kr skal gi 15 like årlige uttak, 6 % rente. Årlig pensjon?",
+  "riktig": "≈ 239 021 kr",
+  "feil": [
+   "≈ 154 762 kr",
+   "≈ 139 286 kr",
+   "≈ 225 491 kr"
+  ],
+  "hint": "Annuitet: K = PV·r/(1 − (1 + r)⁻ⁿ)",
+  "losning": "K = 2 321 429·0,06/(1 − 1,06⁻¹⁵) ≈ 239 021 kr"
+ },
+ {
+  "id": "fin-h21k-2a",
+  "kilde": "H21-k 2a",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "Lån 200 000 kr, 4 % årlig rente, månedlig annuitet over 120 måneder. Terminbeløp?",
+  "riktig": "≈ 2024,90 kr",
+  "feil": [
+   "≈ 1666,67 kr",
+   "8000 kr",
+   "≈ 2400,00 kr"
+  ],
+  "hint": "r = 0,04/12. K = PV·r/(1 − (1 + r)⁻ⁿ)",
+  "losning": "r = 0,04/12\nK = 200 000·r/(1 − (1 + r)⁻¹²⁰) ≈ 2024,90 kr"
+ },
+ {
+  "id": "fin-h21k-2b",
+  "kilde": "H21-k 2b",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Samme lån (K ≈ 2024,90). Restlån etter termin 40?",
+  "riktig": "≈ 141 985 kr",
+  "feil": [
+   "≈ 133 333 kr",
+   "≈ 161 992 kr",
+   "120 000 kr"
+  ],
+  "hint": "Restlån = nåverdien av de gjenstående terminbeløpene",
+  "losning": "80 terminer igjen\n2024,90·(1 − (1 + r)⁻⁸⁰)/r ≈ 141 985 kr"
+ },
+ {
+  "id": "fin-h21k-2c",
+  "kilde": "H21-k 2c",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Ekstra innbetaling 10 000 etter termin 40 (restlån 141 985). Nytt terminbeløp, 80 terminer igjen?",
+  "riktig": "≈ 1882,29 kr",
+  "feil": [
+   "≈ 1949,90 kr",
+   "2024,90 kr",
+   "≈ 1899,90 kr"
+  ],
+  "hint": "Ny annuitet på (restlån − 10 000)",
+  "losning": "(141 985 − 10 000)·r/(1 − (1 + r)⁻⁸⁰) ≈ 1882,29 kr"
+ },
+ {
+  "id": "fin-h22-4c",
+  "kilde": "H22 4c",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "Aritmetisk rekke: a₁₅ = 93, a₁₇ = 99. Sum a₁₄ til a₁₈?",
+  "riktig": "480",
+  "feil": [
+   "384",
+   "192",
+   "96"
+  ],
+  "hint": "d = (a₁₇ − a₁₅)/2. S = n(første + siste)/2",
+  "losning": "d = 3, a₁₄ = 90, a₁₈ = 102\nS = 5·(90 + 102)/2 = 480"
+ },
+ {
+  "id": "fin-h22-4d",
+  "kilde": "H22 4d",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "Annuitetslån 2 mill, 3 %, terminbeløp 114 000. Antall terminer?",
+  "riktig": "26",
+  "feil": [
+   "25",
+   "18",
+   "34"
+  ],
+  "hint": "Løs PV = K(1 − (1 + r)⁻ⁿ)/r for n, rund opp",
+  "losning": "1 − 1,03⁻ⁿ = 0,5263 ⇒ n ≈ 25,28\n⇒ 26 terminer (siste er mindre)"
+ },
+ {
+  "id": "fin-h22k-5b",
+  "kilde": "H22-k 5b",
+  "niva": 3,
+  "tid": 240,
+  "sporsmal": "100 000 i dag + 20 000 årlig i 5 år (første om 1 år), 3 %. Saldo etter 6 år?",
+  "riktig": "≈ 228 773 kr",
+  "feil": [
+   "200 000 kr",
+   "≈ 225 588 kr",
+   "≈ 241 000 kr"
+  ],
+  "hint": "Fremtidsverdi av hvert beløp fram til år 6",
+  "losning": "100 000·1,03⁶ + 20 000·(1,03⁵ − 1)/0,03·1,03 ≈ 228 773 kr"
+ },
+ {
+  "id": "fin-h22k-5c",
+  "kilde": "H22-k 5c",
+  "niva": 1,
+  "tid": 60,
+  "sporsmal": "Geometrisk rekke: k = 1/2, a₈ = 500. a₅ = ?",
+  "riktig": "4000",
+  "feil": [
+   "62,5",
+   "1000",
+   "2000"
+  ],
+  "hint": "aₙ = a₁·kⁿ⁻¹, gå bakover 3 ledd",
+  "losning": "a₅ = a₈/k³ = 500·8 = 4000"
+ },
+ {
+  "id": "fin-h22k-5d",
+  "kilde": "H22-k 5d",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "Samme rekke (a₈ = 500, k = 1/2). Sum a₈ til a₁₃?",
+  "riktig": "984,375",
+  "feil": [
+   "1000",
+   "1968,75",
+   "492,19"
+  ],
+  "hint": "S = a₁(1 − kⁿ)/(1 − k), n = 6",
+  "losning": "S = 500(1 − 0,5⁶)/0,5 = 1000·63/64 = 984,375"
+ },
+ {
+  "id": "fin-h22k-5e",
+  "kilde": "H22-k 5e",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "Lån 200 000 kr, 2,4 % årlig, 96 månedlige terminer. Terminbeløp?",
+  "riktig": "≈ 2291,81 kr",
+  "feil": [
+   "≈ 2083,33 kr",
+   "4800 kr",
+   "≈ 2500,00 kr"
+  ],
+  "hint": "r = 0,024/12 = 0,002",
+  "losning": "K = 200 000·0,002/(1 − 1,002⁻⁹⁶) ≈ 2291,81 kr"
+ },
+ {
+  "id": "fin-h23-5c",
+  "kilde": "H23 5c",
+  "niva": 2,
+  "tid": 120,
+  "sporsmal": "Regn ut Σ (1/i − 1/(i + 1)) fra i = 3 til 9",
+  "riktig": "7/30 ≈ 0,233",
+  "feil": [
+   "0,5",
+   "0,1",
+   "1/3 ≈ 0,333"
+  ],
+  "hint": "Skriv ut noen ledd – nesten alt kanselleres (teleskoperende)",
+  "losning": "1/3 − 1/4 + 1/4 − … − 1/10 = 1/3 − 1/10 = 7/30"
+ },
+ {
+  "id": "fin-h23-5d",
+  "kilde": "H23 5d",
+  "niva": 1,
+  "tid": 60,
+  "sporsmal": "100 000 første år, +20 000 hvert år, i 10 år. Sum?",
+  "riktig": "1 900 000",
+  "feil": [
+   "2 800 000",
+   "1 000 000",
+   "1 800 000"
+  ],
+  "hint": "Aritmetisk: S = n(a₁ + aₙ)/2",
+  "losning": "a₁₀ = 100 000 + 9·20 000 = 280 000\nS = 10·(100 000 + 280 000)/2 = 1 900 000"
+ }
+]
