@@ -1,75 +1,122 @@
-// De 7 parkournivåene – ett per tema, i samme rekkefølge som Blinkskyting.
-// Hvert nivå: startplattform (lett oppgave åpner porten) → hindringer → sluttplattform
-// (vanskelig oppgave åpner døra) → bonusrom (valgfritt: plukk opp våpen, skyt blinken = −30 s).
-//
-// Fysikk å regne med: gå 4,6 m/s, sprint (2×W) 8,2 m/s, hopp ca. 2,0 m høyt.
-// Vanlig hopp rekker ca. 4 m, sprinthopp ca. 7 m. Dobbelthopp gir ca. 3,5 m høyde.
+// De 7 parkournivåene i klosseverdenen – ett per tema, samme rekkefølge som Blinkskyting.
+// Hvert nivå: startplattform (lett oppgave åpner porten) → banen under → sluttplattform
+// (vanskelig oppgave åpner porten) → bonusområde (valgfritt: våpen + blink = −30 s).
+// Lava under hele banen: berører du den, dør du med en gang.
+// Grenser for hopp står i bygger.js (MAKS_HULL); bygger.hopp() advarer hvis noe blir umulig.
 export const NIVÅER = [
   {
-    navn: 'Lagerhallen', tema: 'algebra',
+    navn: 'Engen', tips: 'Shift = kryp under lave tak', tema: 'algebra',
     bygg(b) {
-      b.plattform(6); b.hull(2.5); b.plattform(4); b.hull(3);
-      b.trinn(0.6, 4); b.hull(3); b.trinn(0.6, 3); b.trinn(0.6, 3);
-      b.hull(3.5); b.plattform(3, { x: -1, bredde: 2 }); b.hull(2.5); b.plattform(3, { x: 1, bredde: 2 }); b.hull(3);
+      b.hopp(1); b.hopp(1); b.hopp(2);
+      b.hopp(1, { dy: 1 }); b.hopp(1, { dy: 1 });
+      b.hopp(2, { dx: 1 }); b.hopp(2, { dx: -1 });
+      b.hopp(2, { dy: -1, type: 'planke', lengde: 2 });
+      b.trapp(2);
+      b.hopp(3, { dy: -1 }); b.hopp(2);
+      b.kryp(4);
+      b.hopp(2); b.hopp(3);
     },
   },
   {
-    navn: 'Transportbåndene', tema: 'lineaer',
+    navn: 'Skogen', tips: 'Hold W i stigen. Neo: hopp skrått rundt enden av veggen', tema: 'lineaer',
     bygg(b) {
-      b.plattform(4); b.hull(2); b.bevegelig(3, { utslag: 2.5, fart: 1 }); b.hull(2);
-      b.bevegelig(3, { utslag: 3, fart: 1.3 }); b.hull(2); b.plattform(5);
-      b.hull(5.5); // sprinthopp
-      b.plattform(4); b.hull(2); b.bevegelig(4, { akse: 'z', utslag: 1.5, fart: 1.1 }); b.hull(2.5);
+      b.hopp(2, { type: 'planke' }); b.hopp(2, { dx: 1, type: 'planke' });
+      b.stige(4);
+      b.hopp(2, { type: 'planke' }); b.hopp(3, { dy: -1, type: 'planke' });
+      b.neo();
+      b.hopp(2, { dy: 1 }); b.hopp(3);
+      b.neo({ side: -1 });
+      b.hopp(2, { dx: -1 }); b.hopp(2, { dx: 1, dy: -1 });
+      b.stige(3);
+      b.hopp(3, { dy: -2 }); b.hopp(3);
     },
   },
   {
-    navn: 'Smelteverket', tema: 'derivasjon',
-    fordel: 'flamme',
+    navn: 'Smelteverket', tips: 'Magma brenner uten flammeresistens – lava dreper alltid', tema: 'derivasjon',
+    fordel: 'flamme', // magma brenner uten flammeresistens
     bygg(b) {
-      b.plattform(4); b.kryp(8); b.plattform(3);
-      b.lava(11); // krever flammeresistens
-      b.plattform(4); b.hull(3); b.plattform(1.6, { x: -1.2, bredde: 1.6 }); b.hull(2.5);
-      b.plattform(1.6, { x: 1.2, bredde: 1.6 }); b.hull(2.5); b.plattform(3);
+      b.hopp(2, { type: 'mur' });
+      b.magma(6);
+      b.hopp(2, { type: 'mur' });
+      b.hopp(2, { type: 'magma' }); b.hopp(2, { type: 'magma', dx: 1 }); b.hopp(2, { type: 'magma', dx: -1 });
+      b.magma(4);
+      b.hopp(2, { dy: 1, type: 'mur' }); b.hopp(3, { dy: -1, type: 'magma' }); b.hopp(3, { type: 'mur' });
+      b.kryp(5);
+      b.hopp(2, { dy: 1, type: 'mur' });
+      b.neo({ smal: true });
+      b.hopp(3, { type: 'magma' }); b.hopp(2, { dy: 1, type: 'mur' });
     },
   },
   {
-    navn: 'Kloakken', tema: 'drofting',
-    fordel: 'gjeller',
+    navn: 'Kloakken', tips: 'Is: få opp farten og hopp fra kanten. Mellomrom = svøm opp', tema: 'drofting',
+    fordel: 'gjeller', // tunnelen er for lang til å holde pusten
     bygg(b) {
-      b.plattform(4); b.vann(12); // krever gjeller
-      b.plattform(3); b.hull(2); b.bevegelig(3, { utslag: 2.5, fart: 1.4 }); b.hull(2); b.plattform(4);
+      b.plattform(2, { bredde: 1, type: 'stein' });
+      b.vann(14);
+      b.plattform(2, { bredde: 1, type: 'stein' });
+      b.hopp(2); b.hopp(2, { dx: 1 });
+      b.is(5); b.hopp(4, { fraIs: true }); // langt ishopp
+      b.hopp(2, { dy: 1 });
+      b.plattform(1, { bredde: 1, type: 'stein' });
+      b.vann(6);
+      b.plattform(2, { bredde: 1, type: 'stein' });
+      b.hopp(3); b.hopp(2, { dy: 1 }); b.hopp(2, { dx: -1, dy: -1 });
     },
   },
   {
-    navn: 'Siloene', tema: 'finans',
-    fordel: 'dobbelthopp',
+    navn: 'Siloene', tips: 'Gå (ikke sprint) mot sprettklossene. Høye vegger: dobbelthopp', tema: 'finans',
+    fordel: 'dobbelthopp', // veggene er to klosser høye
     bygg(b) {
-      b.plattform(4); b.trinn(3, 4); // krever dobbelthopp
-      b.hull(3.5); b.plattform(3); b.trinn(3, 4); b.hull(4); b.plattform(3, { y: b.markør.y - 1.5 });
-      b.hull(3); b.plattform(4, { y: 0 });
+      b.hopp(2);
+      b.høyVegg();
+      b.hopp(2);
+      b.sprett({ opp: 2 });
+      b.hopp(2); b.høyVegg();
+      b.hopp(3, { dy: -2 }); b.hopp(2, { dx: 1 });
+      b.sprett({ opp: 3 }); // sprett + dobbelthopp
+      b.hopp(3, { dy: -1 }); b.hopp(2, { dy: 1 });
+      b.høyVegg();
+      b.hopp(3, { dy: -2 }); b.hopp(3);
     },
   },
   {
-    navn: 'Lavagruva', tema: 'integrasjon',
+    navn: 'Isgruva', tips: 'Lange hopp fra isen', tema: 'integrasjon',
     bygg(b) {
-      b.plattform(4); b.lava(6); b.plattform(2); b.hull(2.5);
-      b.bevegelig(3, { utslag: 3, fart: 1.6 }); b.hull(2.5); b.bevegelig(3, { utslag: 3, fart: 1.9 }); b.hull(2.5);
-      b.plattform(3); b.kryp(6); b.plattform(4); b.hull(6); // langt sprinthopp
-      b.plattform(4);
+      b.is(4); b.hopp(4, { fraIs: true, type: 'is' });
+      b.hopp(3); b.hopp(2, { dx: 1 }); b.hopp(2, { dy: 1 });
+      b.neo({ smal: true });
+      b.hopp(3, { dy: -1 });
+      b.magma(3);
+      b.hopp(3);
+      b.stige(3);
+      b.hopp(3, { dy: -1 });
+      b.is(3); b.hopp(4, { fraIs: true, dy: -1 });
+      b.hopp(3); b.kryp(3); b.hopp(3);
     },
   },
   {
-    navn: 'Kontrolltårnet', tema: 'lagrange',
+    navn: 'Tårnet', tips: 'Alt du har lært – lykke til!', tema: 'lagrange',
     bygg(b) {
-      b.plattform(4); b.hull(6); b.plattform(3); b.trinn(3.2, 4); b.hull(3); b.plattform(3, { y: 0 });
-      b.lava(8); b.plattform(3); b.vann(10); b.plattform(3); b.hull(2);
-      b.bevegelig(3, { utslag: 3, fart: 2 }); b.hull(2); b.kryp(5); b.plattform(3); b.hull(4.5); b.plattform(4);
+      b.hopp(3); b.hopp(1, { dy: 1, dx: 1 }); b.hopp(1, { dy: 1, dx: -1 });
+      b.stige(5);
+      b.hopp(3);
+      b.neo({ side: -1, smal: true });
+      b.sprett({ opp: 2 });
+      b.hopp(3, { dy: -1 });
+      b.is(4); b.hopp(4, { fraIs: true });
+      b.plattform(1, { bredde: 1, type: 'stein' });
+      b.vann(7);
+      b.plattform(1, { bredde: 1, type: 'stein' });
+      b.høyVegg();
+      b.hopp(4, { dy: -2 });
+      b.magma(3);
+      b.hopp(3, { dy: -1 }); b.hopp(2, { dy: 1 }); b.hopp(3);
     },
   },
 ];
 
 export const FORDELER = {
-  flamme: { navn: 'Flammeresistens', ikon: '🔥', tekst: 'Tåler lava i 6 sekunder' },
+  flamme: { navn: 'Flammeresistens', ikon: '🔥', tekst: 'Gå trygt på magma (lava dreper fortsatt)' },
   gjeller: { navn: 'Gjeller', ikon: '🫧', tekst: 'Puste under vann' },
   dobbelthopp: { navn: 'Dobbelthopp', ikon: '⤊', tekst: 'Hopp en gang til i lufta' },
 };

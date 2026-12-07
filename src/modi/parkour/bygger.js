@@ -1,151 +1,165 @@
 import * as THREE from 'three';
-import { tekstur } from '../../grafikk/teksturer.js';
+import { klossAtlas, flisUV, FLIS } from '../../grafikk/klossteksturer.js';
 
-// Byggeklosser for parkourbanen. Banen bygges langs −z med en «markør» (z, y).
-// Alt som er fast å stå på, blir hindringer { x, z, hx, hz, bunn, topp } for spiller.js.
-export function lagBygger(scene) {
-  const hindringer = [], vann = [], bevegelige = [], lava = [], terminaler = [], porter = [];
-  const mat = {
-    metall: new THREE.MeshStandardMaterial({ map: tekstur('metall', 2), roughness: 0.55, metalness: 0.4 }),
-    betong: new THREE.MeshStandardMaterial({ map: tekstur('betong', 2), roughness: 0.9 }),
-    kasse: new THREE.MeshStandardMaterial({ map: tekstur('kasse', 1), roughness: 0.8 }),
-    kant: new THREE.MeshStandardMaterial({ color: 0x0b2b24, emissive: 0x33ffcc, emissiveIntensity: 0.9 }),
-    lava: new THREE.MeshStandardMaterial({ color: 0xff5a10, emissive: 0xff3a00, emissiveIntensity: 2.2, roughness: 0.6 }),
-    vann: new THREE.MeshStandardMaterial({ color: 0x1a5a8a, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2, depthWrite: false }),
-    port: new THREE.MeshStandardMaterial({ color: 0x2a1010, emissive: 0xff2a2a, emissiveIntensity: 0.6, transparent: true, opacity: 0.8 }),
-  };
-  const b = { z: 0, y: 0 };
+// Byggeklosser for parkourbanene i klosseverdenen. Banen går langs −z.
+// Markøren m = { x, y, z }: y er høyden man står på, z er neste ledige rad framover.
+//
+// Fysikk (Parkour): gå 4,3 m/s, sprint 6,6 m/s, hopp 1,3 m høyt.
+// Største hull (antall tomme klosser mellom start og landing) som går an, med sprint:
+//   samme høyde 3 · én opp 2 · én ned 3 · to ned 4 · fra is 4.
+// Uten sprint: ett mindre. Opp 2 krever dobbelthopp, høyere enn det krever sprettkloss.
+// hopp() sjekker dette og advarer i konsollen hvis en bane blir umulig.
+export const MAKS_HULL = { 1: 2, 0: 3, [-1]: 3, [-2]: 4, [-3]: 4 };
 
-  function boks(x, y, z, w, h, d, m, kollisjon = true) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
-    const hind = { x, z, hx: w / 2, hz: d / 2, bunn: y - h / 2, topp: y + h / 2, mesh };
-    if (kollisjon) hindringer.push(hind);
-    return hind;
-  }
-  // Lysende kant langs plattformen så man ser den i mørket
-  function kant(x, y, z, w, d) {
-    const k = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.06, d + 0.02), mat.kant);
-    k.position.set(x, y - 0.03, z);
-    scene.add(k);
-    return k;
-  }
+export function lagBygger(scene, verden) {
+  const m = { x: 0, y: 0, z: 0 };
+  const terminaler = [], porter = [], advarsler = [], punkter = []; // punkter: hvor spesielle hopp er (for testing)
+  const S = (x, y, z, t) => verden.sett(x, y, z, t);
+  // Kloss man står på i markørens rad
+  const gulv = (x, z, t, dybde = 1, under = 'stein') => { S(x, m.y - 1, z, t); for (let d = 2; d <= dybde; d++) S(x, m.y - d, z, under); };
 
-  return {
-    hindringer, vannSoner: vann, bevegelige, lavaFelt: lava, terminaler, porter, markør: b,
-    // Vanlig plattform fra markøren og lengde meter framover
-    plattform(lengde, { y = b.y, x = 0, bredde = 4, stoff = 'metall' } = {}) {
-      const z = b.z - lengde / 2;
-      const h = boks(x, y - 0.25, z, bredde, 0.5, lengde, mat[stoff]);
-      kant(x, y, z, bredde, lengde);
-      b.z -= lengde; b.y = y;
-      return h;
+  const b = {
+    markør: m, terminaler, porter, advarsler, punkter,
+
+    // Bred plattform (bredde = antall klosser på hver side av midten)
+    plattform(lengde, { bredde = 2, type = 'gress', dybde = 2, x = m.x } = {}) {
+      for (let i = 0; i < lengde; i++) for (let dx = -bredde; dx <= bredde; dx++) gulv(x + dx, m.z - i, type, dybde, type === 'gress' ? 'jord' : type);
+      m.z -= lengde; m.x = x;
     },
-    hull(lengde) { b.z -= lengde; },
-    // Plattform som glir fram og tilbake (akse 'x' eller 'z')
-    bevegelig(lengde, { y = b.y, akse = 'x', utslag = 2, fart = 1, bredde = 3 } = {}) {
-      const z = b.z - lengde / 2;
-      const h = boks(0, y - 0.25, z, bredde, 0.5, lengde, mat.kasse);
-      const k = kant(0, y, z, bredde, lengde);
-      bevegelige.push({ h, k, basis: new THREE.Vector3(0, y - 0.25, z), akse, utslag, fart, fase: Math.random() * 6 });
-      b.z -= lengde; b.y = y;
-      return h;
+    // Hopp over 'hull' tomme rader til én kloss (eller en rad på 'lengde'), dy opp/ned, dx til siden
+    hopp(hull, { dy = 0, dx = 0, type = 'stein', lengde = 1, bredde = 0, fraIs = false, sprett = false } = {}) {
+      const eff = Math.hypot(hull + 1, dx) - 1; // diagonal gjør hoppet lengre
+      const maks = (MAKS_HULL[Math.max(-3, Math.min(1, dy))] ?? 0) + (fraIs ? 1 : 0);
+      if (!sprett && (dy > 1 || eff > maks + 0.05)) advarsler.push(`Umulig hopp ved z=${m.z}: hull ${hull}, dy ${dy}, dx ${dx}`);
+      m.z -= hull; m.y += dy; m.x += dx;
+      for (let i = 0; i < lengde; i++) for (let d = -bredde; d <= bredde; d++) gulv(m.x + d, m.z - i, type);
+      m.z -= lengde;
     },
-    // Lavagulv: farlig å stå på uten flammeresistens
-    lava(lengde, { y = b.y, bredde = 4 } = {}) {
-      const z = b.z - lengde / 2;
-      const h = boks(0, y - 0.25, z, bredde, 0.5, lengde, mat.lava);
-      h.lava = true;
-      lava.push(h);
-      const lys = new THREE.PointLight(0xff5a10, 25, 14, 1.5);
-      lys.position.set(0, y + 2, z);
-      scene.add(lys);
-      b.z -= lengde; b.y = y;
-      return h;
+    // Trapp av enkeltklosser rett opp (1 opp per kloss, 1 hull mellom)
+    trapp(antall, type = 'planke') { for (let i = 0; i < antall; i++) b.hopp(1, { dy: 1, type }); },
+    // Stige opp en vegg. Står på toppen av veggen etterpå.
+    stige(høyde, { vegg = 'planke' } = {}) {
+      for (let i = 0; i < høyde; i++) { S(m.x, m.y + i, m.z, 'stige'); S(m.x, m.y + i - 1, m.z - 1, vegg); }
+      S(m.x, m.y - 1, m.z, vegg);
+      m.y += høyde; m.z -= 1;
+      gulv(m.x, m.z, vegg); m.z -= 1;
     },
-    // Lavt tak: må gå på kne (Shift)
-    kryp(lengde, { y = b.y, bredde = 4 } = {}) {
-      this.plattform(lengde, { y, bredde, stoff: 'betong' });
-      const z = b.z + lengde / 2;
-      boks(0, y + 1.25 + 1.5, z, bredde + 1, 3, lengde, mat.betong);
-      [-1, 1].forEach((side) => boks(side * (bredde / 2 + 0.5), y + 1.5, z, 1, 3, lengde, mat.betong));
+    // Lavt tak: må gå på kne (Shift). Vegger på sidene så man ikke kan hoppe rundt.
+    kryp(lengde, { type = 'mur' } = {}) {
+      for (let i = 0; i < lengde; i++) {
+        const z = m.z - i;
+        gulv(m.x, z, type);
+        S(m.x, m.y + 1, z, type); S(m.x, m.y + 2, z, type);
+        for (const s of [-1, 1]) for (let h = 0; h < 3; h++) S(m.x + s, m.y + h, z, type);
+      }
+      m.z -= lengde;
+      // To rader uten tak etterpå, så man rekker å reise seg og få fart før neste hopp
+      for (let i = 0; i < 2; i++) gulv(m.x, m.z - i, type);
+      m.z -= 2;
     },
-    // Høy vegg man må over (krever dobbelthopp hvis høyden > 2)
-    // Massiv kloss (ikke svevende), så man kan hoppe mot veggen og ikke gå under den
-    trinn(høyde, lengde = 4, { x = 0, bredde = 4 } = {}) {
-      const bunn = b.y - 0.5, y = b.y + høyde, z = b.z - lengde / 2;
-      const h = boks(x, (bunn + y) / 2, z, bredde, y - bunn, lengde, mat.metall);
-      kant(x, y, z, bredde, lengde);
-      b.z -= lengde; b.y = y;
-      return h;
+    // «Neo»: én tom rad, så en vegg rett foran, så landing rett bak veggen.
+    // Man må hoppe skrått ut rundt enden av veggen (side = 1 høyre, −1 venstre).
+    // smal = true: landingen er bare én kloss bred (vanskeligere å treffe).
+    neo({ side = 1, type = 'mur', land = 'stein', smal = false } = {}) {
+      punkter.push({ type: 'neo', x: m.x, y: m.y, z: m.z + 1, side, smal });
+      const vz = m.z - 1;
+      for (let k = 0; k <= 3; k++) for (let h = -1; h < 3; h++) S(m.x - side * k, m.y + h, vz, type);
+      m.z -= 2;
+      gulv(m.x, m.z, land);
+      if (!smal) gulv(m.x + side, m.z, land);
+      m.z -= 1;
     },
-    // Vannbasseng med en vegg man må dykke under. Krever gjeller for lange tunneler.
-    // Endeveggene hindrer at man svømmer ut under plattformene. Opp av vannet: svøm opp (Mellomrom) og hopp.
-    vann(tunnel, { bredde = 4 } = {}) {
-      const y = b.y, inn = 3, ut = 4, lengde = inn + tunnel + ut, dybde = 4.5;
-      const z0 = b.z, z = z0 - lengde / 2, z1 = z0 - lengde;
-      boks(0, y - dybde - 0.25, z, bredde, 0.5, lengde, mat.betong); // bunn
-      [-1, 1].forEach((s) => boks(s * (bredde / 2 + 0.25), y - dybde / 2, z, 0.5, dybde + 1, lengde, mat.betong));
-      boks(0, y - 0.5 - (dybde - 0.5) / 2, z0 + 0.25, bredde, dybde - 0.5, 0.5, mat.betong); // vegg under forrige plattform
-      boks(0, y - dybde / 2, z1 - 0.25, bredde, dybde, 0.5, mat.betong); // kant man klatrer opp på
-      const flate = y - 0.4;
-      const v = { x: 0, z, hx: bredde / 2, hz: lengde / 2, bunn: y - dybde, topp: flate };
-      vann.push(v);
-      const vannMesh = new THREE.Mesh(new THREE.BoxGeometry(bredde, dybde - 0.4, lengde), mat.vann);
-      vannMesh.position.set(0, (v.bunn + v.topp) / 2, z);
-      scene.add(vannMesh);
-      // Veggen over tunnelen går ned under vannflaten
-      boks(0, y + 1.2, z0 - inn - tunnel / 2, bredde + 1, 5.6, tunnel, mat.betong);
-      b.z = z1 - 0.5;
+    // Isbane: glatt, gir ekstra fart for et langt hopp etterpå
+    is(lengde) { for (let i = 0; i < lengde; i++) gulv(m.x, m.z - i, 'is'); m.z -= lengde; },
+    // Sprettkloss ett hakk ned; kaster deg opp til en plattform 'opp' høyere enn utgangspunktet
+    sprett({ opp = 2, hullFør = 1, hullEtter = 1 } = {}) {
+      punkter.push({ type: 'sprett', x: m.x, y: m.y, z: m.z + 1, opp });
+      b.hopp(hullFør, { dy: -1, type: 'sprett', sprett: true, lengde: 2 });
+      b.hopp(hullEtter, { dy: opp + 1, type: 'planke', lengde: 2, sprett: true });
     },
-    // Terminal med matteoppgave. type: 'start' | 'slutt' | 'fordel' | 'bonus'
-    terminal(type, data = {}, { x = 1.4 } = {}) {
-      const p = new THREE.Vector3(x, b.y, b.z + 1.2);
+    // Magmagang: brenner uten flammeresistens. Lava på sidene.
+    magma(lengde) {
+      for (let i = 0; i < lengde; i++) {
+        gulv(m.x, m.z - i, 'magma');
+        for (const s of [-1, 1]) S(m.x + s, m.y - 1, m.z - i, 'lava');
+      }
+      m.z -= lengde;
+    },
+    // Vanntunnel: dykk under veggen. Lang tunnel krever gjeller.
+    vann(tunnel) {
+      const inn = 2, ut = 2, lengde = inn + tunnel + ut;
+      for (let i = 0; i < lengde; i++) {
+        const z = m.z - i;
+        for (let dx = -1; dx <= 1; dx++) {
+          S(m.x + dx, m.y - 5, z, 'stein');
+          for (let d = -4; d <= -1; d++) S(m.x + dx, m.y + d, z, 'vann');
+          if (i >= inn && i < inn + tunnel) for (let h = -2; h <= 2; h++) S(m.x + dx, m.y + h, z, 'stein');
+        }
+        for (const s of [-2, 2]) for (let d = -5; d <= (i >= inn && i < inn + tunnel ? 2 : 0); d++) S(m.x + s, m.y + d, z, 'stein');
+      }
+      // Endevegger så man ikke svømmer ut under plattformene. Bakveggen er kanten man klatrer opp på.
+      for (let dx = -1; dx <= 1; dx++) for (let d = -5; d <= -1; d++) { S(m.x + dx, m.y + d, m.z + 1, 'stein'); S(m.x + dx, m.y + d, m.z - lengde, 'stein'); }
+      m.z -= lengde;
+    },
+    // Vegg man må over med dobbelthopp (2 klosser høy)
+    høyVegg(type = 'mur') {
+      const y0 = m.y, z0 = m.z;
+      punkter.push({ type: 'vegg', x: m.x, y: m.y, z: m.z + 1 });
+      b.hopp(0, { dy: 2, type, bredde: 1, lengde: 2, sprett: true });
+      // Massiv vegg ned til der man står, så man ikke kan gå under den
+      for (let z = z0; z > z0 - 2; z--) for (let dx = -1; dx <= 1; dx++) for (let y = y0 - 1; y <= y0; y++) S(m.x + dx, y, z, type);
+    },
+    hull(n) { m.z -= n; },
+
+    // ---------- Terminaler og porter ----------
+    terminal(type, data = {}, { x = 1 } = {}) {
+      const p = new THREE.Vector3(m.x + 0.5 + x, m.y, m.z + 1.5);
       const g = new THREE.Group();
-      const stolpe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.2, 0.35), mat.metall);
-      stolpe.position.y = 0.6;
-      const farge = { start: 0x33ffcc, slutt: 0xffcc33, fordel: 0xb066ff, bonus: 0xff6a3a }[type];
-      const skjerm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.06), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: farge, emissiveIntensity: 1.6 }));
-      skjerm.position.set(0, 1.35, 0);
+      const farge = { start: 0x33ccaa, slutt: 0xffbb22, fordel: 0xa060ff, bonus: 0xff6a3a }[type];
+      const stolpe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.4), klossMat(FLIS.kvarts));
+      stolpe.position.y = 0.55;
+      const skjerm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.08), new THREE.MeshBasicMaterial({ color: farge }));
+      skjerm.position.set(0, 1.3, 0);
       skjerm.rotation.x = -0.4;
       g.add(stolpe, skjerm);
       g.position.copy(p);
       scene.add(g);
-      const lys = new THREE.PointLight(farge, 4, 4, 1.5);
-      lys.position.set(p.x, p.y + 1.8, p.z);
-      scene.add(lys);
-      const t = { type, pos: p, mesh: g, skjerm, lys, ferdig: false, ...data };
+      const t = { type, pos: p, mesh: g, skjerm, ferdig: false, ...data };
       terminaler.push(t);
       return t;
     },
-    // Rød energiport som sperrer veien til den åpnes
-    port(nivå, type) {
-      const h = boks(0, b.y + 2, b.z - 0.2, 4.2, 4, 0.3, mat.port);
+    // Rød port over hele bredden (bredde klosser til hver side)
+    port(nivå, type, bredde = 2) {
+      const w = bredde * 2 + 1, z = m.z + 1; // grensen mellom siste rad og neste
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 3, 0.2), new THREE.MeshBasicMaterial({ map: portTekstur(), transparent: true, depthWrite: false }));
+      mesh.position.set(m.x + 0.5, m.y + 1.5, z);
+      scene.add(mesh);
+      const h = { x: m.x + 0.5, z, hx: w / 2, hz: 0.15, bunn: m.y - 0.5, topp: m.y + 3, aktiv: true, mesh };
+      verden.ekstra.push(h);
       const p = { h, nivå, type, åpen: false };
       porter.push(p);
-      b.z -= 0.4;
       return p;
     },
-    vegg(x, y, z, w, h, d, stoff = 'betong') { return boks(x, y, z, w, h, d, mat[stoff]); },
-    boks,
-    åpne(port) {
-      port.åpen = true;
-      port.h.mesh.visible = false;
-      const i = hindringer.indexOf(port.h);
-      if (i >= 0) hindringer.splice(i, 1);
-    },
-    oppdaterBevegelige(t) {
-      for (const m of bevegelige) {
-        const forskyv = Math.sin(t * m.fart + m.fase) * m.utslag;
-        const nx = m.basis.x + (m.akse === 'x' ? forskyv : 0);
-        const nz = m.basis.z + (m.akse === 'z' ? forskyv : 0);
-        m.h.dx = nx - m.h.x; m.h.dz = nz - m.h.z;
-        m.h.x = nx; m.h.z = nz;
-        m.h.mesh.position.set(nx, m.basis.y, nz);
-        m.k.position.set(nx, m.basis.y + 0.22, nz);
-      }
-    },
+    åpne(port) { port.åpen = true; port.h.aktiv = false; port.h.mesh.visible = false; },
   };
+  return b;
+}
+
+const matCache = {};
+function klossMat(flis) {
+  if (matCache[flis]) return matCache[flis];
+  const tex = klossAtlas().clone();
+  const { u0, u1, v0, v1 } = flisUV(flis);
+  tex.offset.set(u0, v0); tex.repeat.set(u1 - u0, v1 - v0);
+  tex.needsUpdate = true;
+  return (matCache[flis] = new THREE.MeshLambertMaterial({ map: tex }));
+}
+let portTex = null;
+function portTekstur() {
+  if (portTex) return portTex;
+  portTex = klossAtlas().clone();
+  const { u0, u1, v0, v1 } = flisUV(FLIS.port);
+  portTex.offset.set(u0, v0); portTex.repeat.set(u1 - u0, v1 - v0);
+  portTex.needsUpdate = true;
+  return portTex;
 }

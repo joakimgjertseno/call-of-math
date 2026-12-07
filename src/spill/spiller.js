@@ -7,16 +7,23 @@ import { lagVapen, lagBakkeVåpen } from '../grafikk/vapen.js';
 //
 // Hindringer er bokser: { x, z, hx, hz, bunn, topp } (+ valgfri dx, dz = flytting denne framen for bevegelige plattformer).
 // Vann er bokser i samme format; i vann svømmer man (Mellomrom = opp).
-export const HØYDE = { står: 1.7, kne: 1.0 };
-export const FART = { gå: 4.6, sprint: 8.2, kne: 2.2, svøm: 3.0 };
-const HOPP = 8.6, TYNGDE = 18, RADIUS = 0.4;
+// Spesielle underlag (egenskaper på hindringen man står på): is (glatt), sprett (kaster deg høyt).
+// Stiger er bokser man klatrer i ved å holde W.
+// valg.omgivelser(pos) kan erstatte de faste listene: returnerer { hindringer, vann, stiger } nær spilleren
+// (brukes av klosseverdenen i Parkour). valg.fysikk overstyrer fart/hopp/tyngde per modus.
+export const HØYDE = { står: 1.7, kne: 0.9 };
+const STANDARD = { gå: 4.6, sprint: 8.2, kne: 2.2, svøm: 3.0, hopp: 8.6, tyngde: 18, sprett: 13, klatre: 3.2 };
+const RADIUS = 0.4;
 
 export function lagSpiller(motor, valg = {}) {
   const { kamera, scene } = motor;
   const {
-    hindringer = [], vann = [], start = new THREE.Vector3(0, 0, 0), grenser = null,
-    harVåpen = true, våpenValg = {}, kanKaste = true,
+    start = new THREE.Vector3(0, 0, 0), grenser = null,
+    harVåpen = true, våpenValg = {}, kanKaste = true, omgivelser = null,
   } = valg;
+  const F = { ...STANDARD, ...valg.fysikk };
+  // Aktive lister denne framen (byttes ut hver frame hvis omgivelser er gitt)
+  let hindringer = valg.hindringer || [], vann = valg.vann || [], stiger = [];
 
   const kontroll = new PointerLockControls(kamera, motor.renderer.domElement);
   const vapen = lagVapen(kamera, våpenValg);
@@ -24,12 +31,13 @@ export function lagSpiller(motor, valg = {}) {
   const s = {
     fartY: 0, påBakken: true, sprint: false, kne: false, iVann: false, underVann: false,
     harVåpen, dobbelthopp: false, hoppIgjen: 0, støtte: null, sistW: 0, beveger: false, låst: false,
+    fart: new THREE.Vector3(), glir: false, iStige: false, // fart = vannrett fart (treghet på is)
   };
   vapen.settAktiv(harVåpen ? 'våpen' : 'kniv');
   const taster = {};
   let kastet = null; // { mesh, fart }
 
-  const fremover = new THREE.Vector3(), høyre = new THREE.Vector3();
+  const fremover = new THREE.Vector3(), høyre = new THREE.Vector3(), ønsket = new THREE.Vector3();
   const øye = () => (s.kne ? HØYDE.kne : HØYDE.står);
 
   // ---------- Kollisjon ----------
@@ -87,8 +95,8 @@ export function lagSpiller(motor, valg = {}) {
 
   function hopp() {
     if (s.iVann) { if (!s.underVann) s.fartY = 6; return; } // hopp opp fra vannflaten
-    if (s.påBakken) { s.fartY = HOPP; s.påBakken = false; }
-    else if (s.hoppIgjen > 0) { s.fartY = HOPP * 0.9; s.hoppIgjen--; }
+    if (s.påBakken) { s.fartY = F.hopp; s.påBakken = false; }
+    else if (s.hoppIgjen > 0) { s.fartY = F.hopp * 0.9; s.hoppIgjen--; }
   }
 
   // ---------- Kaste og plukke opp våpen ----------
@@ -116,7 +124,7 @@ export function lagSpiller(motor, valg = {}) {
   function oppdaterKastet(dt) {
     if (!kastet || !kastet.fart) return;
     const k = kastet;
-    k.fart.y -= TYNGDE * dt;
+    k.fart.y -= F.tyngde * dt;
     k.mesh.position.addScaledVector(k.fart, dt);
     k.mesh.rotation.x += k.spinn * dt;
     let gulv = valg.ingenGulv ? -50 : 0.06;
@@ -129,39 +137,57 @@ export function lagSpiller(motor, valg = {}) {
     // Bevegelige plattformer drar spilleren med seg
     if (s.støtte && (s.støtte.dx || s.støtte.dz)) { pos.x += s.støtte.dx || 0; pos.z += s.støtte.dz || 0; }
 
+    if (omgivelser) ({ hindringer = [], vann = [], stiger = [] } = omgivelser(pos));
+
     s.iVann = vann.some((v) => overlapper(v, pos, 0) && pos.y < v.topp && pos.y + 0.3 > v.bunn);
     s.underVann = vann.some((v) => overlapper(v, pos, 0) && pos.y + øye() < v.topp - 0.1 && pos.y + øye() > v.bunn);
+    s.iStige = stiger.some((h) => overlapper(h, pos, RADIUS) && pos.y < h.topp && pos.y + 1 > h.bunn);
 
     const vilKne = kanBevege && s.låst && (taster.ShiftLeft || taster.ShiftRight);
     s.kne = vilKne || (s.kne && !plassÅStå());
 
+    // Ønsket vannrett fart fra tastene
     s.beveger = false;
+    ønsket.set(0, 0, 0);
     if (kanBevege && s.låst) {
-      const fart = (s.iVann ? FART.svøm : s.kne ? FART.kne : s.sprint && taster.KeyW ? FART.sprint : FART.gå) * dt;
+      const fart = s.iVann ? F.svøm : s.kne ? F.kne : s.sprint && taster.KeyW ? F.sprint : F.gå;
       kamera.getWorldDirection(fremover); fremover.y = 0; fremover.normalize();
       høyre.crossVectors(fremover, kamera.up);
-      if (taster.KeyW) { pos.addScaledVector(fremover, fart); s.beveger = true; }
-      if (taster.KeyS) { pos.addScaledVector(fremover, -fart); s.beveger = true; }
-      if (taster.KeyD) { pos.addScaledVector(høyre, fart); s.beveger = true; }
-      if (taster.KeyA) { pos.addScaledVector(høyre, -fart); s.beveger = true; }
+      if (taster.KeyW) ønsket.add(fremover);
+      if (taster.KeyS) ønsket.sub(fremover);
+      if (taster.KeyD) ønsket.add(høyre);
+      if (taster.KeyA) ønsket.sub(høyre);
+      if (ønsket.lengthSq() > 0) { ønsket.normalize().multiplyScalar(fart); s.beveger = true; }
     }
+    // Is: treg akselerasjon og litt høyere toppfart. Farten beholdes i lufta etter et hopp fra isen.
+    const påIs = s.påBakken && s.støtte?.is;
+    if (påIs) { s.fart.lerp(ønsket.multiplyScalar(1.3), Math.min(1, 1.6 * dt)); s.glir = true; }
+    else if (!s.påBakken && s.glir) s.fart.lerp(ønsket, Math.min(1, 1.5 * dt));
+    else { s.fart.copy(ønsket); s.glir = false; }
+    pos.addScaledVector(s.fart, dt);
     skyvUt();
     if (grenser) {
       pos.x = THREE.MathUtils.clamp(pos.x, grenser.minX, grenser.maxX);
       pos.z = THREE.MathUtils.clamp(pos.z, grenser.minZ, grenser.maxZ);
     }
 
-    // Tyngdekraft, hopp og svømming
+    // Tyngdekraft, hopp, svømming og klatring
     const { y: bakkeY, støtte } = bakke();
-    if (s.iVann) {
+    if (s.iStige && kanBevege && s.låst) {
+      s.fartY = taster.KeyW ? F.klatre : taster.ShiftLeft || taster.ShiftRight ? 0 : Math.max(s.fartY - F.tyngde * dt, -2);
+    } else if (s.iVann) {
       s.fartY += (taster.Space && kanBevege ? 6 : -3) * dt;
       s.fartY = Math.max(-2.5, s.underVann ? Math.min(s.fartY, 3) : s.fartY);
-    } else s.fartY -= TYNGDE * dt;
+    } else s.fartY -= F.tyngde * dt;
     pos.y += s.fartY * dt;
     const takY = tak();
     if (pos.y + øye() > takY) { pos.y = takY - øye(); s.fartY = Math.min(0, s.fartY); }
-    if (pos.y <= bakkeY) { pos.y = bakkeY; s.fartY = 0; s.påBakken = true; s.støtte = støtte; s.hoppIgjen = s.dobbelthopp ? 1 : 0; }
-    else { s.påBakken = false; s.støtte = null; }
+    if (pos.y <= bakkeY) {
+      pos.y = bakkeY;
+      s.hoppIgjen = s.dobbelthopp ? 1 : 0;
+      if (støtte?.sprett && s.fartY < -4) { s.fartY = F.sprett; s.påBakken = false; s.støtte = null; } // sprettkloss
+      else { s.fartY = 0; s.påBakken = true; s.støtte = støtte; }
+    } else { s.påBakken = false; s.støtte = null; }
 
     kamera.position.set(pos.x, pos.y + øye(), pos.z);
     oppdaterKastet(dt);
@@ -188,7 +214,7 @@ export function lagSpiller(motor, valg = {}) {
       s.harVåpen = false; vapen.settAktiv('kniv');
     },
     teleporter(p, retning = null) {
-      pos.copy(p); s.fartY = 0; s.støtte = null;
+      pos.copy(p); s.fartY = 0; s.støtte = null; s.fart.set(0, 0, 0); s.glir = false;
       kamera.position.set(pos.x, pos.y + øye(), pos.z);
       if (retning !== null) kamera.rotation.set(0, retning, 0, 'YXZ');
     },

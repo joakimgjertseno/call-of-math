@@ -12,7 +12,7 @@ export function lagMotor(rot, { eksponering = 1.35, glød = [0.6, 0.5, 0.85], fo
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = eksponering;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   rot.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
