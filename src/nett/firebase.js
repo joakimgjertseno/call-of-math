@@ -11,7 +11,9 @@ const app = initializeApp({
   messagingSenderId: '240169587840',
   appId: '1:240169587840:web:3e307ce5f86478d3080265',
 });
-const db = getFirestore(app);
+// Firestore-databasens ID (opprettet med navnet «default»)
+export const DB_ID = 'default';
+const db = getFirestore(app, DB_ID);
 export const spillerId = (navn) => navn.toLowerCase().replace(/[^a-zæøå0-9_-]/g, '').slice(0, 20) || 'ukjent';
 
 export async function lagreSpiller(p) {
