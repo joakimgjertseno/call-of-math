@@ -8,7 +8,8 @@ import { lagBakkeVåpen } from '../../grafikk/vapen.js';
 import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
 import { temaNavn } from '../../oppgaver/temaer.js';
 import { registrerSvar, lagreProfil } from '../../profil/profil.js';
-import { lagreTid } from '../../nett/toppliste.js';
+import { lagreTid, tidsModus } from '../../nett/toppliste.js';
+import { modusMerke } from '../../ui/merke.js';
 import { lagBygger } from './bygger.js';
 import { NIVÅER, FORDELER } from './nivaer.js';
 
@@ -28,7 +29,7 @@ export const parkourModus = {
   start,
 };
 
-function start(rot, { profil, kilde, vedSlutt, test = false }) {
+function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) {
   const motor = lagMotor(rot, { eksponering: 1.3, glød: [0.7, 0.5, 0.75], fov: 78 });
   const { scene, kamera } = motor;
   byggOmgivelser(scene);
@@ -67,7 +68,7 @@ function start(rot, { profil, kilde, vedSlutt, test = false }) {
   const blink = lagBlink(scene);
   const bakkeVåpen = lagBakkeVåpen();
   scene.add(bakkeVåpen);
-  const hud = lagHud(rot, test);
+  const hud = lagHud(rot, test, formler);
   const panel = lagOppgavepanel(rot);
   const klokke = lagStoppeklokke();
 
@@ -231,11 +232,12 @@ function start(rot, { profil, kilde, vedSlutt, test = false }) {
     s.over = true;
     const total = klokke.tid();
     spiller.lås_opp();
-    const før = profil.parkourBeste;
+    // Formler-modus har bare delt toppliste, ikke egen rekord i profilen
+    const før = formler ? null : profil.parkourBeste;
     if (!test) {
-      if (!før || total < før) profil.parkourBeste = total;
+      if (!formler && (!før || total < før)) profil.parkourBeste = total;
       lagreProfil(profil);
-      lagreTid('parkour', profil.navn, total, s.splitter).catch(() => {});
+      lagreTid(tidsModus('parkour', formler), profil.navn, total, s.splitter).catch(() => {});
     }
     hud.slutt(total, s, før, test, nivåer, () => { motor.rydd(); vedSlutt(); });
   }
@@ -264,12 +266,12 @@ function byggOmgivelser(scene) {
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8899aa, size: 0.15 })));
 }
 
-function lagHud(rot, test) {
+function lagHud(rot, test, formler) {
   const el = document.createElement('div');
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
-    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div>${test ? '<div class="testmerke">TEST – tiden lagres ikke</div>' : ''}</div>
+    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div>${modusMerke(test, formler)}</div>
     <div class="gungame nivabar"></div>
     <div class="fordeler"></div>
     <div class="maalere"><div class="maaler varme skjult"><span>Varme</span><div><i></i></div></div><div class="maaler pust skjult"><span>Pust</span><div><i></i></div></div></div>

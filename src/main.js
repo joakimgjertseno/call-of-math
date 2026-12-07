@@ -16,7 +16,9 @@ function startModus(id, profil, valg = {}) {
   const modus = MODI.find((m) => m.id === id);
   meny.classList.add('skjult');
   spill.classList.remove('skjult');
-  modus.start(spill, { profil, kilde: lagKilde(), vedSlutt: hjem, test: !!valg.test });
+  // valg.formler: Formler-modus (gjenkjenn formelen) i stedet for vanlige oppgaver
+  const formler = !!valg.formler;
+  modus.start(spill, { profil, kilde: lagKilde(undefined, { formler }), vedSlutt: hjem, test: !!valg.test, formler });
 }
 
 hjem();

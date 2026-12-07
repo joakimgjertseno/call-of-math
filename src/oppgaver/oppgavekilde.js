@@ -1,11 +1,12 @@
 // Laster oppgavebanken og deler ut oppgaver. Game modes velger oppgaver med filter,
 // f.eks. feilbank-modus: filter = (o) => profil.feilbank.includes(o.id).
-const filer = import.meta.glob('./bank/*.json', { eager: true, import: 'default' });
-
-export const ALLE = Object.entries(filer).flatMap(([sti, liste]) => {
+// Formler-modus bruker formelbanken (./formler, lages av verktoy/lag_formler.py).
+const lesBank = (filer) => Object.entries(filer).flatMap(([sti, liste]) => {
   const tema = sti.split('/').pop().replace('.json', '');
   return liste.map((o) => ({ ...o, tema }));
 });
+export const ALLE = lesBank(import.meta.glob('./bank/*.json', { eager: true, import: 'default' }));
+export const FORMLER = lesBank(import.meta.glob('./formler/*.json', { eager: true, import: 'default' }));
 
 export const temaerMedOppgaver = () => [...new Set(ALLE.map((o) => o.tema))];
 
@@ -18,10 +19,11 @@ const stokk = (a) => {
   return b;
 };
 
-export function lagKilde(filter = () => true) {
-  const pool = ALLE.filter(filter);
+export function lagKilde(filter = () => true, { formler = false } = {}) {
+  const pool = (formler ? FORMLER : ALLE).filter(filter);
   const kø = {};
   return {
+    formler,
     antall: pool.length,
     // Gjennomsnittlig tid (sekunder) for oppgavene i et tema – styrer zombienes fart
     snittTid(tema = null) {

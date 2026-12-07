@@ -1,0 +1,242 @@
+[
+ {
+  "id": "f-dro-1",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">K′(x)</div>",
+  "riktig": "Grensekostnad",
+  "feil": [
+   "Betingelse for maks profitt",
+   "Konveks funksjon",
+   "Minste enhetskostnad"
+  ],
+  "hint": "Ekstra kostnad ved én enhet til",
+  "losning": "<b>Grensekostnad</b>: Ekstra kostnad ved én enhet til"
+ },
+ {
+  "id": "f-dro-2",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">I′(x)</div>",
+  "riktig": "Grenseinntekt",
+  "feil": [
+   "Konveks funksjon",
+   "Lokalt minimum (andrederivert-test)",
+   "Elastisitet (generell)"
+  ],
+  "hint": "Ekstra inntekt ved én enhet til",
+  "losning": "<b>Grenseinntekt</b>: Ekstra inntekt ved én enhet til"
+ },
+ {
+  "id": "f-dro-3",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">I′(x) = K′(x)</div>",
+  "riktig": "Betingelse for maks profitt",
+  "feil": [
+   "Uelastisk etterspørsel",
+   "Lokalt minimum (andrederivert-test)",
+   "Lokalt maksimum (andrederivert-test)"
+  ],
+  "hint": "π′(x) = 0 ⇔ grenseinntekt = grensekostnad",
+  "losning": "<b>Betingelse for maks profitt</b>: π′(x) = 0 ⇔ grenseinntekt = grensekostnad"
+ },
+ {
+  "id": "f-dro-4",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">El = p·x′(p) / x(p)</div>",
+  "riktig": "Priselastisitet",
+  "feil": [
+   "Minste enhetskostnad",
+   "Stasjonært punkt",
+   "Betingelse for maks profitt"
+  ],
+  "hint": "Prosentvis endring i x når p øker 1 %",
+  "losning": "<b>Priselastisitet</b>: Prosentvis endring i x når p øker 1 %"
+ },
+ {
+  "id": "f-dro-5",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">El_x f(x) = x·f′(x)/f(x)</div>",
+  "riktig": "Elastisitet (generell)",
+  "feil": [
+   "Elastisk etterspørsel",
+   "Betingelse for maks profitt",
+   "Konveks funksjon"
+  ],
+  "hint": "Relativ endring i f per relativ endring i x",
+  "losning": "<b>Elastisitet (generell)</b>: Relativ endring i f per relativ endring i x"
+ },
+ {
+  "id": "f-dro-6",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">|El| > 1</div>",
+  "riktig": "Elastisk etterspørsel",
+  "feil": [
+   "Stasjonært punkt",
+   "Andrederivert av profitt",
+   "Uelastisk etterspørsel"
+  ],
+  "hint": "Mengden reagerer mye på pris",
+  "losning": "<b>Elastisk etterspørsel</b>: Mengden reagerer mye på pris"
+ },
+ {
+  "id": "f-dro-7",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">|El| < 1</div>",
+  "riktig": "Uelastisk etterspørsel",
+  "feil": [
+   "Lokalt maksimum (andrederivert-test)",
+   "Elastisitet (generell)",
+   "Minste enhetskostnad"
+  ],
+  "hint": "Mengden reagerer lite på pris",
+  "losning": "<b>Uelastisk etterspørsel</b>: Mengden reagerer lite på pris"
+ },
+ {
+  "id": "f-dro-8",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">A′(x) = 0 ⇔ K′(x) = A(x)</div>",
+  "riktig": "Minste enhetskostnad",
+  "feil": [
+   "Konkav funksjon",
+   "Uelastisk etterspørsel",
+   "Elastisitet (generell)"
+  ],
+  "hint": "Grensekostnad = enhetskostnad i bunnpunktet",
+  "losning": "<b>Minste enhetskostnad</b>: Grensekostnad = enhetskostnad i bunnpunktet"
+ },
+ {
+  "id": "f-dro-9",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f′(x) = 0</div>",
+  "riktig": "Stasjonært punkt",
+  "feil": [
+   "Andrederivert av profitt",
+   "Minste enhetskostnad",
+   "Betingelse for maks profitt"
+  ],
+  "hint": "Mulig topp- eller bunnpunkt",
+  "losning": "<b>Stasjonært punkt</b>: Mulig topp- eller bunnpunkt"
+ },
+ {
+  "id": "f-dro-10",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f″(x) = 0 og fortegnsskifte</div>",
+  "riktig": "Vendepunkt",
+  "feil": [
+   "Grenseinntekt",
+   "Andrederivert av profitt",
+   "Priselastisitet"
+  ],
+  "hint": "Krumningen skifter",
+  "losning": "<b>Vendepunkt</b>: Krumningen skifter"
+ },
+ {
+  "id": "f-dro-11",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f′(x₀) = 0 og f″(x₀) < 0</div>",
+  "riktig": "Lokalt maksimum (andrederivert-test)",
+  "feil": [
+   "Stasjonært punkt",
+   "Uelastisk etterspørsel",
+   "Andrederivert av profitt"
+  ],
+  "hint": "Konkav i x₀ → topp",
+  "losning": "<b>Lokalt maksimum (andrederivert-test)</b>: Konkav i x₀ → topp"
+ },
+ {
+  "id": "f-dro-12",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f′(x₀) = 0 og f″(x₀) > 0</div>",
+  "riktig": "Lokalt minimum (andrederivert-test)",
+  "feil": [
+   "Minste enhetskostnad",
+   "Grenseinntekt",
+   "Toppunkt (fortegnsskjema)"
+  ],
+  "hint": "Konveks i x₀ → bunn",
+  "losning": "<b>Lokalt minimum (andrederivert-test)</b>: Konveks i x₀ → bunn"
+ },
+ {
+  "id": "f-dro-13",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f″(x) > 0 for alle x</div>",
+  "riktig": "Konveks funksjon",
+  "feil": [
+   "Konkav funksjon",
+   "Andrederivert av profitt",
+   "Minste enhetskostnad"
+  ],
+  "hint": "Smiler – stasjonært punkt er globalt min",
+  "losning": "<b>Konveks funksjon</b>: Smiler – stasjonært punkt er globalt min"
+ },
+ {
+  "id": "f-dro-14",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f″(x) < 0 for alle x</div>",
+  "riktig": "Konkav funksjon",
+  "feil": [
+   "Elastisk etterspørsel",
+   "Lokalt maksimum (andrederivert-test)",
+   "Andrederivert av profitt"
+  ],
+  "hint": "Sur munn – stasjonært punkt er globalt maks",
+  "losning": "<b>Konkav funksjon</b>: Sur munn – stasjonært punkt er globalt maks"
+ },
+ {
+  "id": "f-dro-15",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">f′ skifter fra + til −</div>",
+  "riktig": "Toppunkt (fortegnsskjema)",
+  "feil": [
+   "Lokalt minimum (andrederivert-test)",
+   "Priselastisitet",
+   "Stasjonært punkt"
+  ],
+  "hint": "Stigende før, synkende etter",
+  "losning": "<b>Toppunkt (fortegnsskjema)</b>: Stigende før, synkende etter"
+ },
+ {
+  "id": "f-dro-16",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">π″(x) = I″(x) − K″(x)</div>",
+  "riktig": "Andrederivert av profitt",
+  "feil": [
+   "Stasjonært punkt",
+   "Vendepunkt",
+   "Grensekostnad"
+  ],
+  "hint": "Brukes til å vise at profitten er maks",
+  "losning": "<b>Andrederivert av profitt</b>: Brukes til å vise at profitten er maks"
+ }
+]

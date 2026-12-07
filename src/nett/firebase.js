@@ -32,7 +32,7 @@ export async function hentAlleSpillere() {
   return r.docs.map((d) => d.data());
 }
 // Tider for moduser med stoppeklokke. modus = 'blink' | 'parkour'
-const SAMLING = { blink: 'blinktider', parkour: 'parkourtider' };
+const SAMLING = { blink: 'blinktider', parkour: 'parkourtider', 'blink-formler': 'blinkformler', 'parkour-formler': 'parkourformler' };
 export async function leggTilTid(modus, navn, tid, splitter) {
   await addDoc(collection(db, SAMLING[modus]), { navn: navn.slice(0, 20), tid: Math.round(tid), splitter: splitter.map((x) => Math.round(x || 0)), dato: Date.now() });
 }

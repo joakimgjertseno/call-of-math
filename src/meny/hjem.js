@@ -3,7 +3,11 @@ import { ALLE } from '../oppgaver/oppgavekilde.js';
 import { hentProfil, settAktivtNavn, aktivtNavn, level, xpForLevel, mestret, synkFraSky } from '../profil/profil.js';
 import { MODI } from '../modi/register.js';
 import { formaterTid } from '../spill/stoppeklokke.js';
-import { hentToppliste } from '../nett/toppliste.js';
+import { hentToppliste, tidsModus } from '../nett/toppliste.js';
+
+// Vanlig eller Formler (gjenkjenn formelen) – huskes mellom besøk og gjelder alle moduser
+const TYPE_NØKKEL = 'com-oppgavetype';
+const erFormler = () => localStorage.getItem(TYPE_NØKKEL) === 'formler';
 
 export function visHjem(rot, startModus) {
   const navn = aktivtNavn();
@@ -28,14 +32,17 @@ export function visHjem(rot, startModus) {
     <main>
       <section class="modi">
         <h2>Spill</h2>
+        <div class="oppgavetype"><span>Oppgaver:</span>
+          <button data-t="vanlig" class="${erFormler() ? '' : 'valgt'}">Vanlig</button>
+          <button data-t="formler" class="${erFormler() ? 'valgt' : ''}" title="Se en formel, velg hvilken regel det er (30 s)">Formler</button></div>
         ${MODI.map((m) => `<div class="modusrad"><button class="modus ${m.kommer ? 'last' : ''}" data-id="${m.id}" ${m.kommer ? 'disabled' : ''}>
           <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>
           ${m.harTest ? `<button class="testknapp" data-id="${m.id}" title="Uten matteoppgaver – tiden lagres ikke">Test</button>` : ''}</div>`).join('')}
         <h2>Lagkamerater</h2>
         <div class="makkere liten">Laster …</div>
         <h2>Beste tider</h2>
-        <div class="topplister"><div><h3>Blinkskyting</h3><div class="toppliste liten" data-modus="blink">Laster …</div></div>
-        <div><h3>Parkour</h3><div class="toppliste liten" data-modus="parkour">Laster …</div></div></div>
+        <div class="topplister"><div><h3>Blinkskyting${erFormler() ? ' · Formler' : ''}</h3><div class="toppliste liten" data-modus="${tidsModus('blink', erFormler())}">Laster …</div></div>
+        <div><h3>Parkour${erFormler() ? ' · Formler' : ''}</h3><div class="toppliste liten" data-modus="${tidsModus('parkour', erFormler())}">Laster …</div></div></div>
         <p class="liten">Beste bølge: ${p.beste || 0} · Feilbank: ${p.feilbank.length} oppgaver · ${ALLE.length} oppgaver i banken</p>
       </section>
       <section>
@@ -75,8 +82,12 @@ export function visHjem(rot, startModus) {
     el.innerHTML = liste.length ? liste.map((r, i) => `<div class="topprad"><b>${i + 1}.</b> ${r.navn} <span>${formaterTid(r.tid)}</span></div>`).join('') : 'Ingen tider ennå.';
   }));
   rot.querySelector('.bytt').onclick = () => velgSpiller(rot, () => visHjem(rot, startModus));
-  rot.querySelectorAll('.modus:not([disabled])').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p)));
-  rot.querySelectorAll('.testknapp').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p, { test: true })));
+  rot.querySelectorAll('.oppgavetype button').forEach((b) => (b.onclick = () => {
+    localStorage.setItem(TYPE_NØKKEL, b.dataset.t);
+    visHjem(rot, startModus);
+  }));
+  rot.querySelectorAll('.modus:not([disabled])').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p, { formler: erFormler() })));
+  rot.querySelectorAll('.testknapp').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p, { test: true, formler: erFormler() })));
 }
 
 function velgSpiller(rot, ferdig) {

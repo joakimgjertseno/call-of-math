@@ -1,0 +1,302 @@
+[
+ {
+  "id": "f-der-1",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(x⁵)′ = 5x⁴</div>",
+  "riktig": "Potensregelen",
+  "feil": [
+   "Konstant ganger funksjon",
+   "Kjerneregelen",
+   "Rotregelen"
+  ],
+  "hint": "(xⁿ)′ = n·xⁿ⁻¹",
+  "losning": "<b>Potensregelen</b>: (xⁿ)′ = n·xⁿ⁻¹"
+ },
+ {
+  "id": "f-der-2",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(7)′ = 0</div>",
+  "riktig": "Konstantregelen",
+  "feil": [
+   "ln-regelen",
+   "Potensregelen",
+   "Rotregelen"
+  ],
+  "hint": "Et rent tall deriveres til 0",
+  "losning": "<b>Konstantregelen</b>: Et rent tall deriveres til 0"
+ },
+ {
+  "id": "f-der-3",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(4x³)′ = 4·3x² = 12x²</div>",
+  "riktig": "Konstant ganger funksjon",
+  "feil": [
+   "Kvotientregelen",
+   "Kjerneregelen",
+   "Potensregelen"
+  ],
+  "hint": "(k·f)′ = k·f′ – konstanten blir stående",
+  "losning": "<b>Konstant ganger funksjon</b>: (k·f)′ = k·f′ – konstanten blir stående"
+ },
+ {
+  "id": "f-der-4",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(x² + 3x)′ = 2x + 3</div>",
+  "riktig": "Sumregelen",
+  "feil": [
+   "Konstantregelen",
+   "Konstant ganger funksjon",
+   "ln-regelen"
+  ],
+  "hint": "(f + g)′ = f′ + g′",
+  "losning": "<b>Sumregelen</b>: (f + g)′ = f′ + g′"
+ },
+ {
+  "id": "f-der-5",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(eˣ)′ = eˣ</div>",
+  "riktig": "Eksponentialregelen (eˣ)",
+  "feil": [
+   "ln-regelen",
+   "Produktregelen",
+   "Kvotientregelen"
+  ],
+  "hint": "eˣ er sin egen derivert",
+  "losning": "<b>Eksponentialregelen (eˣ)</b>: eˣ er sin egen derivert"
+ },
+ {
+  "id": "f-der-6",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(e^(3x))′ = 3·e^(3x)</div>",
+  "riktig": "e^(kx)-regelen",
+  "feil": [
+   "Kjerneregelen",
+   "Konstantregelen",
+   "ln-regelen"
+  ],
+  "hint": "(e^(kx))′ = k·e^(kx), eksponenten er uendret",
+  "losning": "<b>e^(kx)-regelen</b>: (e^(kx))′ = k·e^(kx), eksponenten er uendret"
+ },
+ {
+  "id": "f-der-7",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(2ˣ)′ = 2ˣ·ln 2</div>",
+  "riktig": "aˣ-regelen",
+  "feil": [
+   "Sumregelen",
+   "Produktregelen",
+   "Kjerneregelen"
+  ],
+  "hint": "(aˣ)′ = aˣ·ln a",
+  "losning": "<b>aˣ-regelen</b>: (aˣ)′ = aˣ·ln a"
+ },
+ {
+  "id": "f-der-8",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(ln x)′ = 1/x</div>",
+  "riktig": "ln-regelen",
+  "feil": [
+   "Sumregelen",
+   "Potensregelen",
+   "Produktregelen"
+  ],
+  "hint": "(ln x)′ = 1/x",
+  "losning": "<b>ln-regelen</b>: (ln x)′ = 1/x"
+ },
+ {
+  "id": "f-der-9",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(ln(x² + 1))′ = 2x/(x² + 1)</div>",
+  "riktig": "ln(u)-regelen",
+  "feil": [
+   "Konstantregelen",
+   "e^(kx)-regelen",
+   "aˣ-regelen"
+  ],
+  "hint": "(ln u)′ = u′/u",
+  "losning": "<b>ln(u)-regelen</b>: (ln u)′ = u′/u"
+ },
+ {
+  "id": "f-der-10",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(x·eˣ)′ = 1·eˣ + x·eˣ</div>",
+  "riktig": "Produktregelen",
+  "feil": [
+   "ln(u)-regelen",
+   "Eksponentialregelen (eˣ)",
+   "e^(kx)-regelen"
+  ],
+  "hint": "(u·v)′ = u′v + uv′",
+  "losning": "<b>Produktregelen</b>: (u·v)′ = u′v + uv′"
+ },
+ {
+  "id": "f-der-11",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(x²·ln x)′ = 2x·ln x + x²·(1/x)</div>",
+  "riktig": "Produktregelen",
+  "feil": [
+   "Sumregelen",
+   "Eksponentialregelen (eˣ)",
+   "Potensregelen"
+  ],
+  "hint": "(u·v)′ = u′v + uv′",
+  "losning": "<b>Produktregelen</b>: (u·v)′ = u′v + uv′"
+ },
+ {
+  "id": "f-der-12",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">((x+1)/(x−1))′ = ((x−1) − (x+1))/(x−1)²</div>",
+  "riktig": "Kvotientregelen",
+  "feil": [
+   "ln-regelen",
+   "Produktregelen",
+   "Konstantregelen"
+  ],
+  "hint": "(u/v)′ = (u′v − uv′)/v²",
+  "losning": "<b>Kvotientregelen</b>: (u/v)′ = (u′v − uv′)/v²"
+ },
+ {
+  "id": "f-der-13",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(eˣ/x)′ = (eˣ·x − eˣ)/x²</div>",
+  "riktig": "Kvotientregelen",
+  "feil": [
+   "Konstantregelen",
+   "aˣ-regelen",
+   "Sumregelen"
+  ],
+  "hint": "(u/v)′ = (u′v − uv′)/v²",
+  "losning": "<b>Kvotientregelen</b>: (u/v)′ = (u′v − uv′)/v²"
+ },
+ {
+  "id": "f-der-14",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">((3x + 2)⁴)′ = 4(3x + 2)³·3</div>",
+  "riktig": "Kjerneregelen",
+  "feil": [
+   "Kvotientregelen",
+   "Eksponentialregelen (eˣ)",
+   "Konstant ganger funksjon"
+  ],
+  "hint": "Ytre derivert · indre derivert",
+  "losning": "<b>Kjerneregelen</b>: Ytre derivert · indre derivert"
+ },
+ {
+  "id": "f-der-15",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(e^(x²))′ = e^(x²)·2x</div>",
+  "riktig": "Kjerneregelen",
+  "feil": [
+   "Sumregelen",
+   "e^(kx)-regelen",
+   "Konstant ganger funksjon"
+  ],
+  "hint": "Ytre derivert · indre derivert (u = x²)",
+  "losning": "<b>Kjerneregelen</b>: Ytre derivert · indre derivert (u = x²)"
+ },
+ {
+  "id": "f-der-16",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(√x)′ = 1/(2√x)</div>",
+  "riktig": "Rotregelen",
+  "feil": [
+   "Produktregelen",
+   "Konstant ganger funksjon",
+   "Potensregelen"
+  ],
+  "hint": "√x = x^(1/2) → ½·x^(−1/2)",
+  "losning": "<b>Rotregelen</b>: √x = x^(1/2) → ½·x^(−1/2)"
+ },
+ {
+  "id": "f-der-17",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(1/x)′ = −1/x²</div>",
+  "riktig": "Potensregelen",
+  "feil": [
+   "Konstantregelen",
+   "Sumregelen",
+   "Eksponentialregelen (eˣ)"
+  ],
+  "hint": "1/x = x⁻¹ → −1·x⁻²",
+  "losning": "<b>Potensregelen</b>: 1/x = x⁻¹ → −1·x⁻²"
+ },
+ {
+  "id": "f-der-18",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(x^(−3))′ = −3x^(−4)</div>",
+  "riktig": "Potensregelen",
+  "feil": [
+   "Produktregelen",
+   "Konstant ganger funksjon",
+   "Konstantregelen"
+  ],
+  "hint": "Gjelder også negative eksponenter",
+  "losning": "<b>Potensregelen</b>: Gjelder også negative eksponenter"
+ },
+ {
+  "id": "f-der-19",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(5e^(−0,2x))′ = −e^(−0,2x)</div>",
+  "riktig": "e^(kx)-regelen",
+  "feil": [
+   "aˣ-regelen",
+   "Potensregelen",
+   "Sumregelen"
+  ],
+  "hint": "5·(−0,2)·e^(−0,2x)",
+  "losning": "<b>e^(kx)-regelen</b>: 5·(−0,2)·e^(−0,2x)"
+ },
+ {
+  "id": "f-der-20",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(√(x² + 4))′ = 2x/(2√(x² + 4))</div>",
+  "riktig": "Kjerneregelen",
+  "feil": [
+   "Konstantregelen",
+   "Eksponentialregelen (eˣ)",
+   "Kvotientregelen"
+  ],
+  "hint": "Ytre: rot, indre: x² + 4",
+  "losning": "<b>Kjerneregelen</b>: Ytre: rot, indre: x² + 4"
+ }
+]

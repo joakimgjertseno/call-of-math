@@ -8,6 +8,7 @@ import { lagGnister } from '../../grafikk/effekter.js';
 import { tekstur } from '../../grafikk/teksturer.js';
 import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
 import { temaNavn } from '../../oppgaver/temaer.js';
+import { modusMerke } from '../../ui/merke.js';
 import { registrerSvar, lagreProfil } from '../../profil/profil.js';
 
 // Bølgerekkefølge. Hver 7. bølge er boss-bølge med alle temaer blandet.
@@ -25,7 +26,7 @@ export const zombiesModus = {
   start,
 };
 
-function start(rot, { profil, kilde, vedSlutt }) {
+function start(rot, { profil, kilde, vedSlutt, formler = false }) {
   // ---------- Oppsett ----------
   const motor = lagMotor(rot, { glød: [0.7, 0.5, 0.8] });
   const { scene, kamera } = motor;
@@ -43,7 +44,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
   const vapen = spiller.vapen;
   const kontroll = { lock: spiller.lås, unlock: spiller.lås_opp, get isLocked() { return spiller.låst; } };
 
-  const hud = lagHud(rot);
+  const hud = lagHud(rot, formler);
   const panel = lagOppgavepanel(rot);
 
   // ---------- Tilstand ----------
@@ -345,7 +346,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
   function slutt() {
     if (s.over) return;
     s.over = true;
-    profil.beste = Math.max(profil.beste || 0, s.bølge);
+    if (!formler) profil.beste = Math.max(profil.beste || 0, s.bølge); // rekorden gjelder vanlige oppgaver
     lagreProfil(profil);
     spiller.lås_opp();
     panel.lukk();
@@ -355,12 +356,12 @@ function start(rot, { profil, kilde, vedSlutt }) {
 }
 
 // ---------- HUD ----------
-function lagHud(rot) {
+function lagHud(rot, formler) {
   const el = document.createElement('div');
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
-    <div class="hud-topp"><div class="bolge"></div><div class="tema"></div></div>
+    <div class="hud-topp"><div class="bolge"></div><div class="tema"></div>${modusMerke(false, formler)}</div>
     <div class="hud-hp"><div class="hp-tekst">HELSE</div><div class="hp-bar"><div class="hp-fyll"></div></div></div>
     <div class="hud-ammo"><div class="ammo-tall">0</div><div class="ammo-mag"></div><div class="ammo-tips">R = løs oppgave for ammo</div></div>
     <div class="hud-rekke"></div>

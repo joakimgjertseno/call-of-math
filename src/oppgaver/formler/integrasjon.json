@@ -1,0 +1,212 @@
+[
+ {
+  "id": "f-int-1",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ xⁿ dx = xⁿ⁺¹/(n + 1) + C</div>",
+  "riktig": "Potensregelen for integral",
+  "feil": [
+   "Areal under kurve",
+   "Integral av e^(kx)",
+   "Konsumentoverskudd"
+  ],
+  "hint": "Øk eksponenten med 1 og del",
+  "losning": "<b>Potensregelen for integral</b>: Øk eksponenten med 1 og del"
+ },
+ {
+  "id": "f-int-2",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ 1/x dx = ln|x| + C</div>",
+  "riktig": "Integral av 1/x",
+  "feil": [
+   "Integral av eˣ",
+   "Konsumentoverskudd",
+   "Integral av e^(kx)"
+  ],
+  "hint": "Unntaket fra potensregelen (n = −1)",
+  "losning": "<b>Integral av 1/x</b>: Unntaket fra potensregelen (n = −1)"
+ },
+ {
+  "id": "f-int-3",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ eˣ dx = eˣ + C</div>",
+  "riktig": "Integral av eˣ",
+  "feil": [
+   "Potensregelen for integral",
+   "Substitusjon",
+   "Integral av 1/x"
+  ],
+  "hint": "eˣ er sin egen antiderivert",
+  "losning": "<b>Integral av eˣ</b>: eˣ er sin egen antiderivert"
+ },
+ {
+  "id": "f-int-4",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ e^(kx) dx = (1/k)·e^(kx) + C</div>",
+  "riktig": "Integral av e^(kx)",
+  "feil": [
+   "Sumregelen for integral",
+   "Areal under kurve",
+   "Integral av konstant"
+  ],
+  "hint": "Del på k",
+  "losning": "<b>Integral av e^(kx)</b>: Del på k"
+ },
+ {
+  "id": "f-int-5",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ k dx = kx + C</div>",
+  "riktig": "Integral av konstant",
+  "feil": [
+   "Substitusjon",
+   "Produsentoverskudd",
+   "Gjennomsnittsverdi"
+  ],
+  "hint": "Konstant → k·x",
+  "losning": "<b>Integral av konstant</b>: Konstant → k·x"
+ },
+ {
+  "id": "f-int-6",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ (f + g) dx = ∫ f dx + ∫ g dx</div>",
+  "riktig": "Sumregelen for integral",
+  "feil": [
+   "Analysens fundamentalteorem",
+   "Integral av e^(kx)",
+   "Potensregelen for integral"
+  ],
+  "hint": "Integrer ledd for ledd",
+  "losning": "<b>Sumregelen for integral</b>: Integrer ledd for ledd"
+ },
+ {
+  "id": "f-int-7",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ₐᵇ f(x) dx = F(b) − F(a)</div>",
+  "riktig": "Analysens fundamentalteorem",
+  "feil": [
+   "Sumregelen for integral",
+   "Integral av konstant",
+   "Potensregelen for integral"
+  ],
+  "hint": "Bestemt integral med antiderivert",
+  "losning": "<b>Analysens fundamentalteorem</b>: Bestemt integral med antiderivert"
+ },
+ {
+  "id": "f-int-8",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ₐᵇ f(x) dx, f ≥ 0</div>",
+  "riktig": "Areal under kurve",
+  "feil": [
+   "Integral av eˣ",
+   "Analysens fundamentalteorem",
+   "Kostnad fra grensekostnad"
+  ],
+  "hint": "Arealet mellom grafen og x-aksen",
+  "losning": "<b>Areal under kurve</b>: Arealet mellom grafen og x-aksen"
+ },
+ {
+  "id": "f-int-9",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫₀^{x*} (p(x) − p*) dx</div>",
+  "riktig": "Konsumentoverskudd",
+  "feil": [
+   "Gjennomsnittsverdi",
+   "Integral av konstant",
+   "Delvis integrasjon"
+  ],
+  "hint": "Mellom etterspørselskurven og prisen",
+  "losning": "<b>Konsumentoverskudd</b>: Mellom etterspørselskurven og prisen"
+ },
+ {
+  "id": "f-int-10",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫₀^{x*} (p* − pₜ(x)) dx</div>",
+  "riktig": "Produsentoverskudd",
+  "feil": [
+   "Integral av eˣ",
+   "Integral av konstant",
+   "Konsumentoverskudd"
+  ],
+  "hint": "Mellom prisen og tilbudskurven",
+  "losning": "<b>Produsentoverskudd</b>: Mellom prisen og tilbudskurven"
+ },
+ {
+  "id": "f-int-11",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ u′v dx = uv − ∫ uv′ dx</div>",
+  "riktig": "Delvis integrasjon",
+  "feil": [
+   "Produsentoverskudd",
+   "Integral av konstant",
+   "Areal under kurve"
+  ],
+  "hint": "For produkter, f.eks. x·eˣ",
+  "losning": "<b>Delvis integrasjon</b>: For produkter, f.eks. x·eˣ"
+ },
+ {
+  "id": "f-int-12",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">∫ f(u)·u′ dx = ∫ f(u) du</div>",
+  "riktig": "Substitusjon",
+  "feil": [
+   "Sumregelen for integral",
+   "Integral av konstant",
+   "Integral av 1/x"
+  ],
+  "hint": "Bytt ut kjernen med u",
+  "losning": "<b>Substitusjon</b>: Bytt ut kjernen med u"
+ },
+ {
+  "id": "f-int-13",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">K(x) = ∫ K′(x) dx</div>",
+  "riktig": "Kostnad fra grensekostnad",
+  "feil": [
+   "Integral av konstant",
+   "Integral av 1/x",
+   "Analysens fundamentalteorem"
+  ],
+  "hint": "Integrer grensekostnaden, C = faste kostnader",
+  "losning": "<b>Kostnad fra grensekostnad</b>: Integrer grensekostnaden, C = faste kostnader"
+ },
+ {
+  "id": "f-int-14",
+  "kilde": "Formel",
+  "niva": 1,
+  "tid": 30,
+  "sporsmal": "Hvilken formel/regel er dette?<div class=\"formel\">(1/(b − a))·∫ₐᵇ f(x) dx</div>",
+  "riktig": "Gjennomsnittsverdi",
+  "feil": [
+   "Sumregelen for integral",
+   "Integral av konstant",
+   "Produsentoverskudd"
+  ],
+  "hint": "Integralet delt på intervallets lengde",
+  "losning": "<b>Gjennomsnittsverdi</b>: Integralet delt på intervallets lengde"
+ }
+]

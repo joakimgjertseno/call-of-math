@@ -8,7 +8,8 @@ import { lagBlink } from '../../grafikk/blink.js';
 import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
 import { temaNavn } from '../../oppgaver/temaer.js';
 import { registrerSvar, lagreProfil } from '../../profil/profil.js';
-import { lagreTid } from '../../nett/toppliste.js';
+import { lagreTid, tidsModus } from '../../nett/toppliste.js';
+import { modusMerke } from '../../ui/merke.js';
 import { VÅPEN, ZOOM_FOV } from './innstillinger.js';
 
 // Gungame + blinkskyting på tid.
@@ -22,7 +23,7 @@ export const blinkModus = {
   start,
 };
 
-function start(rot, { profil, kilde, vedSlutt, test = false }) {
+function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) {
   const motor = lagMotor(rot, { eksponering: 1.3, glød: [0.4, 0.4, 0.95], fov: 70 });
   const { scene, kamera } = motor;
   const bane = byggSkytebane(scene);
@@ -32,7 +33,7 @@ function start(rot, { profil, kilde, vedSlutt, test = false }) {
     våpenValg: VÅPEN[0],
   });
   const blink = lagBlink(scene);
-  const hud = lagHud(rot, test);
+  const hud = lagHud(rot, test, formler);
   const panel = lagOppgavepanel(rot);
   const klokke = lagStoppeklokke();
 
@@ -154,11 +155,12 @@ function start(rot, { profil, kilde, vedSlutt, test = false }) {
     s.over = true;
     const total = klokke.tid();
     spiller.lås_opp();
-    const før = profil.blinkBeste;
+    // Formler-modus har bare delt toppliste, ikke egen rekord i profilen
+    const før = formler ? null : profil.blinkBeste;
     if (!test) {
-      if (!før || total < før) profil.blinkBeste = total;
+      if (!formler && (!før || total < før)) profil.blinkBeste = total;
       lagreProfil(profil);
-      lagreTid('blink', profil.navn, total, s.splitter).catch(() => {});
+      lagreTid(tidsModus('blink', formler), profil.navn, total, s.splitter).catch(() => {});
     }
     hud.slutt(total, s, før, test, () => { motor.rydd(); vedSlutt(); });
   }
@@ -201,13 +203,13 @@ function byggSkytebane(scene) {
   return { hindringer: [{ x: 0, z: -1, hx: (B - 1) / 2, hz: 0.3, bunn: 0, topp: 1.1 }] };
 }
 
-function lagHud(rot, test) {
+function lagHud(rot, test, formler) {
   const el = document.createElement('div');
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
     <div class="kikkert skjult"></div>
-    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div>${test ? '<div class="testmerke">TEST – tiden lagres ikke</div>' : ''}</div>
+    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div>${modusMerke(test, formler)}</div>
     <div class="gungame"></div>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
     <div class="hud-ammo"><div class="ammo-tall">0</div><div class="ammo-mag">skudd</div></div>

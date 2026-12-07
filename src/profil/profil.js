@@ -34,6 +34,12 @@ export const xpForLevel = (l) => 100 * (l - 1) ** 2;
 
 // Registrer ett svar. Returnerer XP som ble tjent.
 export function registrerSvar(p, oppgave, riktig, brukteHint) {
+  // Formler-oppgaver gir XP, men teller ikke på eksamensklar/feilbank (de er lettere)
+  if (oppgave.kilde === 'Formel') {
+    const xp = riktig ? (brukteHint ? 5 : 10) : 0;
+    p.xp += xp;
+    return xp;
+  }
   const t = (p.tema[oppgave.tema] ||= { forsok: 0, riktig: 0, siste: [] });
   t.forsok++;
   if (riktig) t.riktig++;

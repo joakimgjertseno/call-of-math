@@ -127,3 +127,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .maaler.varme i { background: linear-gradient(90deg, #ffb000, #ff3a00); }
 .maaler.pust i { background: linear-gradient(90deg, #2b8fd6, #7fd4ff); }
 .nivabar span { min-width: 30px; text-align: center; }
+
+/* Vanlig / Formler-bryter og formelvisning */
+.oppgavetype { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; font-size: 13px; color: var(--dempet, #9aa); }
+.oppgavetype button { background: transparent; color: inherit; border: 1px solid #2c4a43; padding: 5px 14px; cursor: pointer; font: inherit; }
+.oppgavetype button.valgt { background: var(--aksent); color: #071311; border-color: var(--aksent); font-weight: 700; }
+.formelmerke { color: var(--aksent); }
+.op-spm .formel { font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif; font-size: 26px; margin-top: 10px; padding: 10px 12px; background: rgba(255,255,255,0.04); border-left: 3px solid var(--aksent); }
