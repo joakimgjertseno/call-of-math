@@ -99,3 +99,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .drapbonus { position: absolute; right: 70px; bottom: 80px; color: var(--aksent); font-size: 22px; opacity: 0; }
 .drapbonus.vis { animation: bonus .7s ease-out; }
 @keyframes bonus { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-30px); } }
+.gungame { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.gungame span { padding: 4px 10px; font-size: 12px; background: rgba(0,0,0,.5); color: var(--dempet); border: 1px solid #253430; }
+.gungame span.ferdig { color: var(--aksent); border-color: var(--aksent); }
+.gungame span.aktiv { color: #000; background: var(--gull); border-color: var(--gull); }
+.blink-tid { color: var(--gull) !important; font-variant-numeric: tabular-nums; }
+.kikkert { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0, transparent 34vh, #000 34.5vh),
+  linear-gradient(#000, #000) center/1px 100% no-repeat, linear-gradient(90deg, #000, #000) center/100% 1px no-repeat; }
+.splitter { width: min(480px, 90vw); }
+.topprad { display: flex; gap: 8px; padding: 4px 0; font-size: 14px; color: var(--tekst); }
+.topprad span { margin-left: auto; color: var(--gull); font-variant-numeric: tabular-nums; }
+.makker { padding: 6px 0; border-bottom: 1px solid #18211f; color: var(--tekst); font-size: 13px; }
+.makker small { color: var(--dempet); }

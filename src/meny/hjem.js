@@ -1,7 +1,9 @@
 import { TEMAER } from '../oppgaver/temaer.js';
 import { ALLE } from '../oppgaver/oppgavekilde.js';
-import { hentProfil, settAktivtNavn, aktivtNavn, level, xpForLevel, mestret } from '../profil/profil.js';
+import { hentProfil, settAktivtNavn, aktivtNavn, level, xpForLevel, mestret, synkFraSky } from '../profil/profil.js';
 import { MODI } from '../modi/register.js';
+import { formaterTid } from '../modi/blink/blink.js';
+import { hentToppliste } from '../nett/toppliste.js';
 
 export function visHjem(rot, startModus) {
   const navn = aktivtNavn();
@@ -28,6 +30,10 @@ export function visHjem(rot, startModus) {
         <h2>Spill</h2>
         ${MODI.map((m) => `<button class="modus ${m.kommer ? 'last' : ''}" data-id="${m.id}" ${m.kommer ? 'disabled' : ''}>
           <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>`).join('')}
+        <h2>Lagkamerater</h2>
+        <div class="makkere liten">Laster …</div>
+        <h2>Blinkskyting – beste tider</h2>
+        <div class="toppliste liten">Laster …</div>
         <p class="liten">Beste bølge: ${p.beste || 0} · Feilbank: ${p.feilbank.length} oppgaver · ${ALLE.length} oppgaver i banken</p>
       </section>
       <section>
@@ -50,6 +56,23 @@ export function visHjem(rot, startModus) {
     </main>
     <footer>WASD gå · Mellomrom hopp · Shift løp · E ammokasse · Mus sikt · Klikk skyt · F/høyreklikk kniv · R lad (løs oppgave) · 1–4 svar · H hint · P pause</footer>
   </div>`;
+  import('../nett/firebase.js').then((f) => f.hentAlleSpillere()).then((alle) => {
+    const el = rot.querySelector('.makkere');
+    if (!el) return;
+    const andre = alle.filter((a) => a.navn.toLowerCase() !== p.navn.toLowerCase());
+    el.innerHTML = andre.length ? andre.map((a) => {
+      const svake = TEMAER.map((t) => ({ t, s: a.tema?.[t.id] })).filter((x) => x.s?.forsok)
+        .map((x) => ({ navn: x.t.navn, pros: Math.round((100 * x.s.riktig) / x.s.forsok) })).sort((x, y) => x.pros - y.pros);
+      const mest = TEMAER.filter((t) => { const s = a.tema?.[t.id]; return s && s.siste?.length >= 20 && s.siste.reduce((q, w) => q + w, 0) / s.siste.length >= 0.8; }).length;
+      return `<div class="makker"><b>${a.navn}</b> · level ${level(a.xp)} · ${a.xp} XP · eksamensklar ${mest}/${TEMAER.length}
+        ${svake.length ? `<br>Svakest: ${svake.slice(0, 2).map((x) => `${x.navn} ${x.pros} %`).join(', ')}` : ''}
+        <br><small>Sist aktiv ${new Date(a.oppdatert).toLocaleString('no-NO', { dateStyle: 'short', timeStyle: 'short' })}</small></div>`;
+    }).join('') : 'Ingen andre spillere ennå.';
+  }).catch(() => { const el = rot.querySelector('.makkere'); if (el) el.textContent = 'Fikk ikke kontakt med serveren.'; });
+  hentToppliste().then((liste) => {
+    const el = rot.querySelector('.toppliste');
+    if (el) el.innerHTML = liste.length ? liste.map((r, i) => `<div class="topprad"><b>${i + 1}.</b> ${r.navn} <span>${formaterTid(r.tid)}</span></div>`).join('') : 'Ingen tider ennå.';
+  });
   rot.querySelector('.bytt').onclick = () => velgSpiller(rot, () => visHjem(rot, startModus));
   rot.querySelectorAll('.modus:not([disabled])').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p)));
 }
@@ -59,7 +82,7 @@ function velgSpiller(rot, ferdig) {
     <h2>Hvem spiller?</h2>
     <div class="spillere">${['Joakim', 'Oscar'].map((n) => `<button class="knapp spiller">${n}</button>`).join('')}</div>
     <div class="annen"><input placeholder="Annet navn" maxlength="20"><button class="knapp sekundar ok">OK</button></div></div>`;
-  const velg = (n) => { if (n.trim()) { settAktivtNavn(n.trim()); ferdig(); } };
+  const velg = async (n) => { if (n.trim()) { settAktivtNavn(n.trim()); await synkFraSky(n.trim()); ferdig(); } };
   rot.querySelectorAll('.spiller').forEach((b) => (b.onclick = () => velg(b.textContent)));
   rot.querySelector('.ok').onclick = () => velg(rot.querySelector('input').value);
 }

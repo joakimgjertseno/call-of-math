@@ -1,0 +1,32 @@
+rules_version = '2';
+// Sikkerhetsregler for Call of Math. Lim inn i Firebase-konsollen: Firestore → Rules → Publish.
+// Spillet har ingen innlogging, så reglene begrenser hva som kan skrives (form og størrelse),
+// og hindrer sletting og endring av tider.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /spillere/{id} {
+      allow read: if true;
+      allow create, update: if id.matches('^[a-zæøå0-9_-]{1,20}$')
+        && request.resource.data.keys().hasOnly(['navn', 'xp', 'prestige', 'beste', 'blinkBeste', 'tema', 'feilbank', 'oppdatert'])
+        && request.resource.data.navn is string && request.resource.data.navn.size() <= 20
+        && request.resource.data.xp is int && request.resource.data.xp >= 0 && request.resource.data.xp < 10000000
+        && request.resource.data.tema is map && request.resource.data.tema.size() <= 20
+        && request.resource.data.feilbank is list && request.resource.data.feilbank.size() <= 300;
+      allow delete: if false;
+    }
+
+    match /blinktider/{tidId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['navn', 'tid', 'splitter', 'dato'])
+        && request.resource.data.navn is string && request.resource.data.navn.size() <= 20
+        && request.resource.data.tid is int && request.resource.data.tid > 20000
+        && request.resource.data.splitter is list && request.resource.data.splitter.size() == 7;
+      allow update, delete: if false;
+    }
+
+    match /{dokument=**} {
+      allow read, write: if false;
+    }
+  }
+}

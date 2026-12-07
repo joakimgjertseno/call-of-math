@@ -18,6 +18,7 @@
   },
   "homepage": "https://github.com/joakimgjertseno/call-of-math#readme",
   "dependencies": {
+    "firebase": "^13.4.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

@@ -12,7 +12,7 @@ export function lagOppgavepanel(rot) {
     if (!o) return;
     const hintVist = brukteHint || el.dataset.gratis === '1';
     el.innerHTML = `
-      <div class="op-topp"><span class="op-kilde">${o.kilde}</span><span class="op-niva">${'★'.repeat(o.niva)}</span><span class="op-tid">${fmt(igjen)}</span></div>
+      <div class="op-topp"><span class="op-kilde">${o.kilde}</span><span class="op-niva">${'★'.repeat(o.niva)}</span><span class="op-tid">${cb.utenTid ? (cb.overskrift || '') : fmt(igjen)}</span></div>
       <div class="op-spm">${o.sporsmal}</div>
       <div class="op-alt">${o.alternativer.map((a, i) => {
         let k = 'alt';
@@ -20,10 +20,10 @@ export function lagOppgavepanel(rot) {
         return `<button class="${k}" data-i="${i}"><span class="nr">${i + 1}</span>${a}</button>`;
       }).join('')}</div>
       ${tilstand === 'svar'
-        ? (hintVist ? `<div class="op-hint">Hint: ${o.hint}</div>` : `<button class="op-hintknapp">Vis hint (H) – mister headshot-bonus</button>`)
+        ? (hintVist ? `<div class="op-hint">Hint: ${o.hint}</div>` : `<button class="op-hintknapp">Vis hint (H)${cb.utenTid ? '' : ' – mister headshot-bonus'}</button>`)
         : `<div class="op-res ${valg === o.riktigIndeks ? 'ok' : 'nei'}">${valg === o.riktigIndeks ? 'RIKTIG' : valg === -1 ? 'TIDEN GIKK UT' : 'FEIL'} · ${el.dataset.res}</div>
            <div class="op-losning">${o.losning}</div>
-           <div class="op-knapper"><button class="knapp videre">Tilbake til kampen (Enter)</button><button class="knapp sekundar ny">Ny oppgave (R)</button></div>`}`;
+           <div class="op-knapper"><button class="knapp videre">${cb.videreTekst || 'Tilbake til kampen'} (Enter)</button>${cb.utenTid ? '' : '<button class="knapp sekundar ny">Ny oppgave (R)</button>'}</div>`}`;
     el.querySelectorAll('.alt').forEach((b) => (b.onclick = () => svar(+b.dataset.i)));
     const hk = el.querySelector('.op-hintknapp');
     if (hk) hk.onclick = hint;
@@ -72,11 +72,11 @@ export function lagOppgavepanel(rot) {
         if (e.code === 'KeyH') hint();
       } else if (tilstand === 'resultat') {
         if (e.code === 'Enter' || e.code === 'Space') lukkOgFortsett(false);
-        if (e.code === 'KeyR') lukkOgFortsett(true);
+        if (e.code === 'KeyR' && !cb.utenTid) lukkOgFortsett(true);
       }
     },
     oppdater(dt) {
-      if (!o || tilstand !== 'svar') return;
+      if (!o || tilstand !== 'svar' || cb.utenTid) return;
       const før = Math.ceil(igjen);
       igjen -= dt;
       if (igjen <= 0) { svar(-1); return; }

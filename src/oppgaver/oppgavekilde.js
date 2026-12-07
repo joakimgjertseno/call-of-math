@@ -33,8 +33,9 @@ export function lagKilde(filter = () => true) {
     // valg.maxNiva: bare lette oppgaver (f.eks. ammokasser)
     neste(tema = null, valg = {}) {
       const maks = valg.maxNiva || 3;
-      const nøkkel = (tema || '*') + maks;
-      let kandidater = pool.filter((o) => (!tema || o.tema === tema) && o.niva <= maks);
+      const nøkkel = (tema || '*') + maks + (valg.niva || '');
+      let kandidater = pool.filter((o) => (!tema || o.tema === tema) && o.niva <= maks && (!valg.niva || o.niva === valg.niva));
+      if (!kandidater.length && valg.niva) kandidater = pool.filter((o) => (!tema || o.tema === tema) && o.niva <= maks);
       if (!kandidater.length) kandidater = pool.filter((o) => o.niva <= maks);
       if (!kandidater.length) kandidater = pool;
       if (!kø[nøkkel] || !kø[nøkkel].length) kø[nøkkel] = stokk(kandidater);
