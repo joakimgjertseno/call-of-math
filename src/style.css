@@ -95,3 +95,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .op-res { margin-top: 14px; font-weight: 800; letter-spacing: 1px; } .op-res.ok { color: var(--aksent); } .op-res.nei { color: var(--rod); }
 .op-losning { white-space: pre-line; font-family: ui-monospace, monospace; font-size: 14px; background: #0b100f; padding: 10px; margin-top: 8px; color: #c8d2ce; }
 .op-knapper { display: flex; gap: 10px; margin-top: 14px; }
+.kassetips { position: absolute; top: 60%; width: 100%; text-align: center; color: var(--gull); font-size: 18px; }
+.drapbonus { position: absolute; right: 70px; bottom: 80px; color: var(--aksent); font-size: 22px; opacity: 0; }
+.drapbonus.vis { animation: bonus .7s ease-out; }
+@keyframes bonus { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-30px); } }

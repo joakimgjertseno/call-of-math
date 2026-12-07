@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { byggKart, kollider, SPAWNPUNKTER, KART_STR } from '../../grafikk/kart.js';
-import { lagZombie, animerZombie } from '../../grafikk/zombie.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { byggKart, kollider, ledigPunkt, SPAWNPUNKTER, KART_STR } from '../../grafikk/kart.js';
+import { lagZombie, animerZombie, blinkZombie, animerDød } from '../../grafikk/zombie.js';
+import { lagGnister } from '../../grafikk/effekter.js';
+import { tekstur } from '../../grafikk/teksturer.js';
 import { lagVapen } from '../../grafikk/vapen.js';
 import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
 import { temaNavn } from '../../oppgaver/temaer.js';
@@ -12,6 +18,8 @@ const BØLGER = ['derivasjon', 'lineaer', 'finans', 'drofting', 'lagrange', 'int
 const MAGASIN = { 1: 8, 2: 12, 3: 18 }; // kuler per riktig svar etter vanskelighet
 const SKADE = 34;
 const STREAKS = { 3: 'uav', 5: 'rakett', 7: 'jagerfly' };
+const KASSE_KULER = 10; // ammokasse på bakken: lett oppgave gir 10 skudd
+const ØYEHØYDE = 1.7;
 
 export const zombiesModus = {
   id: 'zombies',
@@ -25,19 +33,28 @@ function start(rot, { profil, kilde, vedSlutt }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.35;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   rot.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const kamera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 200);
-  kamera.position.set(0, 1.7, 10);
+  kamera.position.set(0, ØYEHØYDE, 10);
   scene.add(kamera);
-  const lommelykt = new THREE.SpotLight(0xfff2dd, 25, 30, 0.5, 0.5, 1.2);
+  const lommelykt = new THREE.SpotLight(0xfff2dd, 40, 35, 0.55, 0.5, 1.1);
   lommelykt.position.set(0, 0, 0);
   kamera.add(lommelykt);
   lommelykt.target.position.set(0, 0, -1);
   kamera.add(lommelykt.target);
 
   const kart = byggKart(scene);
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, kamera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.8));
+  composer.addPass(new OutputPass());
+  const gnister = lagGnister(scene);
   const vapen = lagVapen(kamera);
   const kontroll = new PointerLockControls(kamera, renderer.domElement);
 
@@ -49,7 +66,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
     hp: 100, bølge: 0, drap: 0, riktig: 0, feil: 0, xp: 0, rekke: 0,
     magasiner: [], // [{kuler, skade}]
     zombier: [], igjenÅSpawne: 0, nesteSpawn: 0, pauseTil: 0,
-    uavTil: 0, feilListe: [], over: false, pauset: false, nesteSkudd: 0, holderAvtrekker: false,
+    uavTil: 0, feilListe: [], døende: [], kasser: [], nesteKasse: 15, fartY: 0, over: false, pauset: false, nesteSkudd: 0, holderAvtrekker: false,
   };
   const taster = {};
   if (location.search.includes('debug')) window.__com = { s, kamera, spawn: () => spawn() };
@@ -85,13 +102,60 @@ function start(rot, { profil, kilde, vedSlutt }) {
     s.zombier.push(z);
   }
   function drep(z) {
-    scene.remove(z);
     s.zombier = s.zombier.filter((q) => q !== z);
+    s.døende.push(z);
     s.drap++;
+    // +1 skudd per drept zombie
+    if (s.magasiner[0]) s.magasiner[0].kuler++;
+    else s.magasiner.push({ kuler: 1, skade: 1 });
+    hud.drapBonus();
   }
   function skad(z, mengde) {
     z.userData.hp -= mengde;
+    blinkZombie(z);
     if (z.userData.hp <= 0) drep(z);
+  }
+
+  // ---------- Ammokasser på bakken ----------
+  const kasseGeo = new THREE.BoxGeometry(0.7, 0.45, 0.45);
+  const kasseMat = new THREE.MeshStandardMaterial({ map: tekstur('ammo'), roughness: 0.7, emissive: 0x332200, emissiveIntensity: 0.6 });
+  function nyKasse() {
+    const k = new THREE.Group();
+    const m = new THREE.Mesh(kasseGeo, kasseMat);
+    m.castShadow = true;
+    const lys = new THREE.PointLight(0xffcc33, 1.5, 3.5, 1.5);
+    lys.position.y = 0.6;
+    k.add(m, lys);
+    k.position.copy(ledigPunkt(kart.hindringer, kamera.position));
+    scene.add(k);
+    s.kasser.push(k);
+  }
+  function nærmesteKasse() {
+    return s.kasser.find((k) => Math.hypot(k.position.x - kamera.position.x, k.position.z - kamera.position.z) < 1.8);
+  }
+  function åpneKasse(k) {
+    if (s.over || panel.åpen) return;
+    const oppgave = kilde.neste(bølgeTema(s.bølge || 1), { maxNiva: 1 });
+    kontroll.unlock();
+    panel.vis({ ...oppgave, tid: Math.min(oppgave.tid, 60) }, {
+      gratisHint: () => t < s.uavTil,
+      vedSvar(riktig, brukteHint) {
+        scene.remove(k);
+        s.kasser = s.kasser.filter((q) => q !== k);
+        const xp = registrerSvar(profil, oppgave, riktig, brukteHint);
+        lagreProfil(profil);
+        s.xp += xp;
+        if (riktig) {
+          s.riktig++;
+          s.magasiner.push({ kuler: KASSE_KULER, skade: brukteHint ? 1 : 2 });
+          return { tekst: `Ammokasse: +${KASSE_KULER} skudd${brukteHint ? '' : ' · HEADSHOT ×2'} · +${xp} XP` };
+        }
+        s.feil++;
+        s.feilListe.push(oppgave);
+        return { tekst: 'Kassen var tom denne gangen.' };
+      },
+      vedLukk(_, ny) { if (ny) lad(); else if (!s.over) kontroll.lock(); },
+    });
   }
 
   // ---------- Skyting ----------
@@ -111,6 +175,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
       let o = treff.object;
       while (o.parent && !s.zombier.includes(o)) o = o.parent;
       if (s.zombier.includes(o)) { skad(o, SKADE * mag.skade); hud.treff(mag.skade > 1); }
+      gnister.utløs(treff.point, 0x9cff6a);
     }
     if (mag.kuler <= 0) s.magasiner.shift();
   }
@@ -193,11 +258,13 @@ function start(rot, { profil, kilde, vedSlutt }) {
     taster[e.code] = true;
     if (panel.åpen) { panel.tast(e); return; }
     if (e.code === 'KeyR') lad();
+    if (e.code === 'KeyE') { const k = nærmesteKasse(); if (k) åpneKasse(k); }
+    if (e.code === 'Space' && kamera.position.y <= ØYEHØYDE + 0.001) s.fartY = 6.5;
   };
   const tastOpp = (e) => (taster[e.code] = false);
   const museNed = (e) => { if (e.button === 0) { s.holderAvtrekker = true; skyt(); } };
   const museOpp = (e) => { if (e.button === 0) s.holderAvtrekker = false; };
-  const størrelse = () => { renderer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); };
+  const størrelse = () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); };
   addEventListener('keydown', tastNed);
   addEventListener('keyup', tastOpp);
   addEventListener('mousedown', museNed);
@@ -216,7 +283,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
   function løkke() {
     raf = requestAnimationFrame(løkke);
     const dt = Math.min(klokke.getDelta(), 0.05);
-    if (s.pauset || s.over) { renderer.render(scene, kamera); return; }
+    if (s.pauset || s.over) { composer.render(); return; }
     t += dt;
 
     // Bevegelse (ikke mens du løser oppgave – du «lader»)
@@ -235,6 +302,18 @@ function start(rot, { profil, kilde, vedSlutt }) {
       p.z = THREE.MathUtils.clamp(p.z, -KART_STR + 0.5, KART_STR - 0.5);
       if (s.holderAvtrekker) skyt();
     }
+    // Hopp og tyngdekraft
+    s.fartY -= 18 * dt;
+    kamera.position.y = Math.max(ØYEHØYDE, kamera.position.y + s.fartY * dt);
+    if (kamera.position.y === ØYEHØYDE) s.fartY = 0;
+
+    // Ammokasser dukker opp tilfeldig (maks 2 om gangen)
+    if (t >= s.nesteKasse) {
+      if (s.kasser.length < 2) nyKasse();
+      s.nesteKasse = t + 25 + Math.random() * 20;
+    }
+    s.kasser.forEach((k, i) => { k.rotation.y = t * 1.2 + i; k.children[0].position.y = 0.35 + Math.sin(t * 3 + i) * 0.08; });
+    hud.kasseTips(!panel.åpen && !!nærmesteKasse());
 
     // Bølger og spawning
     if (s.bølge === 0) nyBølge();
@@ -263,8 +342,10 @@ function start(rot, { profil, kilde, vedSlutt }) {
         hud.skadet();
       }
       z.rotation.y = Math.atan2(dx, dz);
-      animerZombie(z, t);
+      animerZombie(z, t, dt);
     }
+    for (let i = s.døende.length - 1; i >= 0; i--) if (animerDød(s.døende[i], dt)) { scene.remove(s.døende[i]); s.døende.splice(i, 1); }
+    gnister.oppdater(dt);
     // Zombier skyver hverandre litt fra hverandre
     for (let i = 0; i < s.zombier.length; i++) for (let j = i + 1; j < s.zombier.length; j++) {
       const a = s.zombier[i].position, b = s.zombier[j].position;
@@ -279,7 +360,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
     vapen.oppdater(dt, t, beveger);
     hud.oppdater(s, t, kamera, bølgeTema(s.bølge));
     panel.oppdater(dt);
-    renderer.render(scene, kamera);
+    composer.render();
   }
   løkke();
   kontroll.lock();
@@ -303,6 +384,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
     removeEventListener('resize', størrelse);
     document.removeEventListener('pointerlockerror', låsFeil);
     kontroll.dispose();
+    composer.dispose();
     renderer.dispose();
     rot.innerHTML = '';
   }
@@ -321,9 +403,11 @@ function lagHud(rot) {
     <canvas class="minikart" width="170" height="170"></canvas>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
     <div class="treffmerke"></div>
+    <div class="kassetips skjult">E = åpne ammokasse (lett oppgave, +10 skudd)</div>
+    <div class="drapbonus">+1</div>
     <div class="skadeblink"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
-      <p class="kontroller">WASD gå · Shift løp · Mus sikt · Klikk skyt · R lad (løs oppgave) · 1–4 svar · H hint · Esc pause</p></div>
+      <p class="kontroller">WASD gå · Mellomrom hopp · Shift løp · E ammokasse · Mus sikt · Klikk skyt · R lad (løs oppgave) · 1–4 svar · H hint · Esc pause</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
   const $ = (q) => el.querySelector(q);
@@ -333,6 +417,8 @@ function lagHud(rot) {
     melding(a, b, sek) { $('.m1').textContent = a; $('.m2').textContent = b; $('.melding').classList.add('vis'); meldingTil = performance.now() + sek * 1000; },
     treff(hs) { const m = $('.treffmerke'); m.className = 'treffmerke vis' + (hs ? ' hs' : ''); setTimeout(() => (m.className = 'treffmerke'), 120); },
     skadet() { $('.skadeblink').classList.add('vis'); clearTimeout(this._s); this._s = setTimeout(() => $('.skadeblink').classList.remove('vis'), 150); },
+    kasseTips(vis) { $('.kassetips').classList.toggle('skjult', !vis); },
+    drapBonus() { const d = $('.drapbonus'); d.classList.remove('vis'); void d.offsetWidth; d.classList.add('vis'); },
     pause(på) { $('.pause').classList.toggle('skjult', !på); },
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
     oppdater(s, t, kamera, tema) {
@@ -375,6 +461,8 @@ function tegnMinikart(ctx, s, t, kamera) {
     ctx.fillStyle = '#ff3b30';
     for (const z of s.zombier) { ctx.beginPath(); ctx.arc(tilX(z.position.x), tilY(z.position.z), z.userData.boss ? 5 : 3, 0, 7); ctx.fill(); }
   }
+  ctx.fillStyle = '#ffcc33';
+  for (const k of s.kasser) ctx.fillRect(tilX(k.position.x) - 3, tilY(k.position.z) - 3, 6, 6);
   const p = kamera.position, dir = new THREE.Vector3();
   kamera.getWorldDirection(dir);
   const a = Math.atan2(dir.z, dir.x);

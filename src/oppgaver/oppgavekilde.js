@@ -30,9 +30,12 @@ export function lagKilde(filter = () => true) {
       return k.reduce((a, o) => a + o.tid, 0) / k.length;
     },
     // tema = null betyr blanding av alle temaer (boss-bølge)
-    neste(tema = null) {
-      const nøkkel = tema || '*';
-      let kandidater = tema ? pool.filter((o) => o.tema === tema) : pool;
+    // valg.maxNiva: bare lette oppgaver (f.eks. ammokasser)
+    neste(tema = null, valg = {}) {
+      const maks = valg.maxNiva || 3;
+      const nøkkel = (tema || '*') + maks;
+      let kandidater = pool.filter((o) => (!tema || o.tema === tema) && o.niva <= maks);
+      if (!kandidater.length) kandidater = pool.filter((o) => o.niva <= maks);
       if (!kandidater.length) kandidater = pool;
       if (!kø[nøkkel] || !kø[nøkkel].length) kø[nøkkel] = stokk(kandidater);
       const o = kø[nøkkel].pop();

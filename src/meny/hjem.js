@@ -48,7 +48,7 @@ export function visHjem(rot, startModus) {
         <p class="liten">Våpen låses opp når du har minst 80 % riktig på de siste 20 oppgavene i temaet.</p>
       </section>
     </main>
-    <footer>WASD gå · Shift løp · Mus sikt · Klikk skyt · R lad (løs oppgave) · 1–4 svar · H hint · Esc pause</footer>
+    <footer>WASD gå · Mellomrom hopp · Shift løp · E ammokasse · Mus sikt · Klikk skyt · R lad (løs oppgave) · 1–4 svar · H hint · Esc pause</footer>
   </div>`;
   rot.querySelector('.bytt').onclick = () => velgSpiller(rot, () => visHjem(rot, startModus));
   rot.querySelectorAll('.modus:not([disabled])').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p)));
