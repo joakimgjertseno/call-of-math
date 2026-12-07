@@ -44,7 +44,7 @@ export function byggKart(scene) {
     m.position.set(x, h / 2, z);
     m.castShadow = m.receiveShadow = true;
     scene.add(m);
-    if (kollisjon) hindringer.push({ x, z, hx: w / 2, hz: d / 2 });
+    if (kollisjon) hindringer.push({ x, z, hx: w / 2, hz: d / 2, h });
     return m;
   };
 
@@ -75,7 +75,7 @@ export function byggKart(scene) {
     t.position.set(x, 0.6, z);
     t.castShadow = t.receiveShadow = true;
     scene.add(t);
-    hindringer.push({ x, z, hx: 0.45, hz: 0.45 });
+    hindringer.push({ x, z, hx: 0.45, hz: 0.45, h: 1.2 });
   });
 
   // Basen i midten: en generator spillerne forsvarer
@@ -92,7 +92,7 @@ export function byggKart(scene) {
   ring.position.y = 1.4;
   base.add(sokkel, kjerne, ring);
   scene.add(base);
-  hindringer.push({ x: 0, z: 0, hx: 1.4, hz: 1.4 });
+  hindringer.push({ x: 0, z: 0, hx: 1.4, hz: 1.4, h: 9 });
   const baseLys = new THREE.PointLight(0x33ffcc, 12, 16, 1.4);
   baseLys.position.set(0, 2, 0);
   scene.add(baseLys);
@@ -155,8 +155,10 @@ export function byggKart(scene) {
 }
 
 // Skyv en posisjon ut av hindringer (enkel sirkel-mot-boks-kollisjon)
-export function kollider(pos, r, hindringer) {
+// føtter = høyden til føttene; hindringer man står over blokkerer ikke.
+export function kollider(pos, r, hindringer, føtter = 0) {
   for (const h of hindringer) {
+    if (føtter >= h.h - 0.05) continue;
     const dx = pos.x - h.x, dz = pos.z - h.z;
     const px = h.hx + r - Math.abs(dx), pz = h.hz + r - Math.abs(dz);
     if (px > 0 && pz > 0) {
@@ -174,4 +176,13 @@ export function ledigPunkt(hindringer, unngå, minAvstand = 6) {
     if (fri && Math.hypot(x - unngå.x, z - unngå.z) > minAvstand) return new THREE.Vector3(x, 0, z);
   }
   return new THREE.Vector3(5, 0, 5);
+}
+
+// Høyden på det man står på (gulv = 0, ellers toppen av en kasse/tønne)
+export function bakkeHøyde(pos, r, hindringer, føtter) {
+  let y = 0;
+  for (const h of hindringer) {
+    if (Math.abs(pos.x - h.x) < h.hx + r * 0.5 && Math.abs(pos.z - h.z) < h.hz + r * 0.5 && føtter >= h.h - 0.3) y = Math.max(y, h.h);
+  }
+  return y;
 }

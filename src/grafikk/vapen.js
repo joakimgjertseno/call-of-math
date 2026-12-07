@@ -20,9 +20,20 @@ export function lagVapen(kamera) {
   g.position.set(0.28, -0.25, -0.45);
   kamera.add(g);
 
+  // Kniv (vises bare under et stikk)
+  const kniv = new THREE.Group();
+  const blad = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.28), new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.9, roughness: 0.25 }));
+  blad.position.z = -0.18;
+  const skaft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.12), grep);
+  kniv.add(blad, skaft);
+  kniv.visible = false;
+  kamera.add(kniv);
+  let stikkTid = 0;
+
   let rekyl = 0, blinkTid = 0;
   return {
     skyt() { rekyl = 1; blinkTid = 0.05; },
+    stikk() { stikkTid = 0.35; },
     oppdater(dt, t, beveger) {
       rekyl = Math.max(0, rekyl - dt * 8);
       blinkTid -= dt;
@@ -31,6 +42,15 @@ export function lagVapen(kamera) {
       const sving = beveger ? Math.sin(t * 9) * 0.015 : 0;
       g.position.set(0.28 + sving, -0.25 + Math.abs(sving) * 0.6, -0.45 + rekyl * 0.08);
       g.rotation.x = rekyl * 0.15;
+      stikkTid -= dt;
+      kniv.visible = stikkTid > 0;
+      g.visible = stikkTid <= 0;
+      if (stikkTid > 0) {
+        const k = 1 - stikkTid / 0.35; // 0 → 1
+        const ut = Math.sin(k * Math.PI);
+        kniv.position.set(0.18 - ut * 0.12, -0.2 + ut * 0.05, -0.35 - ut * 0.35);
+        kniv.rotation.set(-0.2, 0.3 - ut * 0.3, -0.4);
+      }
     },
   };
 }
