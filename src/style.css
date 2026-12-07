@@ -111,3 +111,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .topprad span { margin-left: auto; color: var(--gull); font-variant-numeric: tabular-nums; }
 .makker { padding: 6px 0; border-bottom: 1px solid #18211f; color: var(--tekst); font-size: 13px; }
 .makker small { color: var(--dempet); }
+.modusrad { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+.modusrad .modus { margin-bottom: 0; flex: 1; }
+.testknapp { background: #26302d; border: 1px dashed var(--gull); color: var(--gull); padding: 0 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 12px; }
+.testknapp:hover { background: #3a3420; }
+.testmerke { color: var(--gull); font-size: 12px; margin-top: 4px; letter-spacing: 1px; }
+.topplister { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.topplister h3 { font-size: 12px; color: var(--dempet); margin: 0 0 4px; text-transform: uppercase; letter-spacing: 2px; }
+.fordeler { position: absolute; left: 22px; bottom: 22px; display: flex; gap: 8px; }
+.fordeler span { background: rgba(60, 20, 90, .6); border: 1px solid #b066ff; padding: 4px 10px; font-size: 13px; }
+.maalere { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); display: grid; gap: 6px; width: 260px; }
+.maaler { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.maaler div { flex: 1; height: 8px; background: rgba(255,255,255,.12); }
+.maaler i { display: block; height: 100%; }
+.maaler.varme i { background: linear-gradient(90deg, #ffb000, #ff3a00); }
+.maaler.pust i { background: linear-gradient(90deg, #2b8fd6, #7fd4ff); }
+.nivabar span { min-width: 30px; text-align: center; }

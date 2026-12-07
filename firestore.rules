@@ -8,7 +8,7 @@ service cloud.firestore {
     match /spillere/{id} {
       allow read: if true;
       allow create, update: if id.matches('^[a-zæøå0-9_-]{1,20}$')
-        && request.resource.data.keys().hasOnly(['navn', 'xp', 'prestige', 'beste', 'blinkBeste', 'tema', 'feilbank', 'oppdatert'])
+        && request.resource.data.keys().hasOnly(['navn', 'xp', 'prestige', 'beste', 'blinkBeste', 'parkourBeste', 'tema', 'feilbank', 'oppdatert'])
         && request.resource.data.navn is string && request.resource.data.navn.size() <= 20
         && request.resource.data.xp is int && request.resource.data.xp >= 0 && request.resource.data.xp < 10000000
         && request.resource.data.tema is map && request.resource.data.tema.size() <= 20
@@ -16,14 +16,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /blinktider/{tidId} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['navn', 'tid', 'splitter', 'dato'])
+    // Tider fra Blinkskyting og Parkour (7 mellomtider hver). Kan ikke endres eller slettes.
+    match /{samling}/{tidId} {
+      allow read: if samling in ['blinktider', 'parkourtider'];
+      allow create: if samling in ['blinktider', 'parkourtider']
+        && request.resource.data.keys().hasOnly(['navn', 'tid', 'splitter', 'dato'])
         && request.resource.data.navn is string && request.resource.data.navn.size() <= 20
         && request.resource.data.tid is int && request.resource.data.tid > 20000
         && request.resource.data.splitter is list && request.resource.data.splitter.size() == 7;
       allow update, delete: if false;
     }
+
 
     match /{dokument=**} {
       allow read, write: if false;

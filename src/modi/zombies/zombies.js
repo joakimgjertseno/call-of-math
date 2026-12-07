@@ -1,14 +1,11 @@
 import * as THREE from 'three';
-import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { byggKart, kollider, bakkeHøyde, ledigPunkt, SPAWNPUNKTER, KART_STR } from '../../grafikk/kart.js';
+import { lagMotor } from '../../spill/motor.js';
+import { lagSpiller } from '../../spill/spiller.js';
+import { lagPause } from '../../spill/pause.js';
+import { byggKart, kollider, ledigPunkt, SPAWNPUNKTER, KART_STR } from '../../grafikk/kart.js';
 import { lagZombie, animerZombie, blinkZombie, animerDød } from '../../grafikk/zombie.js';
 import { lagGnister } from '../../grafikk/effekter.js';
 import { tekstur } from '../../grafikk/teksturer.js';
-import { lagVapen } from '../../grafikk/vapen.js';
 import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
 import { temaNavn } from '../../oppgaver/temaer.js';
 import { registrerSvar, lagreProfil } from '../../profil/profil.js';
@@ -19,7 +16,6 @@ const MAGASIN = { 1: 8, 2: 12, 3: 18 }; // kuler per riktig svar etter vanskelig
 const SKADE = 34;
 const STREAKS = { 3: 'uav', 5: 'rakett', 7: 'jagerfly' };
 const KASSE_KULER = 10; // ammokasse på bakken: lett oppgave gir 10 skudd
-const ØYEHØYDE = 1.7;
 const KNIV_REKKEVIDDE = 2.0;
 
 export const zombiesModus = {
@@ -31,33 +27,21 @@ export const zombiesModus = {
 
 function start(rot, { profil, kilde, vedSlutt }) {
   // ---------- Oppsett ----------
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  rot.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  const kamera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 200);
-  kamera.position.set(0, ØYEHØYDE, 10);
-  scene.add(kamera);
+  const motor = lagMotor(rot, { glød: [0.7, 0.5, 0.8] });
+  const { scene, kamera } = motor;
   const lommelykt = new THREE.SpotLight(0xfff2dd, 40, 35, 0.55, 0.5, 1.1);
-  lommelykt.position.set(0, 0, 0);
   kamera.add(lommelykt);
   lommelykt.target.position.set(0, 0, -1);
   kamera.add(lommelykt.target);
 
   const kart = byggKart(scene);
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, kamera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.8));
-  composer.addPass(new OutputPass());
   const gnister = lagGnister(scene);
-  const vapen = lagVapen(kamera);
-  const kontroll = new PointerLockControls(kamera, renderer.domElement);
+  const spiller = lagSpiller(motor, {
+    hindringer: kart.hindringer, start: new THREE.Vector3(0, 0, 10),
+    grenser: { minX: -KART_STR + 0.5, maxX: KART_STR - 0.5, minZ: -KART_STR + 0.5, maxZ: KART_STR - 0.5 },
+  });
+  const vapen = spiller.vapen;
+  const kontroll = { lock: spiller.lås, unlock: spiller.lås_opp, get isLocked() { return spiller.låst; } };
 
   const hud = lagHud(rot);
   const panel = lagOppgavepanel(rot);
@@ -67,11 +51,9 @@ function start(rot, { profil, kilde, vedSlutt }) {
     hp: 100, bølge: 0, drap: 0, riktig: 0, feil: 0, xp: 0, rekke: 0,
     magasiner: [], // [{kuler, skade}]
     zombier: [], igjenÅSpawne: 0, nesteSpawn: 0, pauseTil: 0,
-    uavTil: 0, feilListe: [], døende: [], kasser: [], nesteKasse: 15, fartY: 0, over: false, pauset: false, nesteSkudd: 0, nesteStikk: 0, holderAvtrekker: false,
+    uavTil: 0, feilListe: [], døende: [], kasser: [], nesteKasse: 15, over: false, nesteSkudd: 0, nesteStikk: 0, holderAvtrekker: false,
   };
-  const taster = {};
-  if (location.search.includes('debug')) window.__com = { s, kamera, spawn: () => spawn() };
-  const klokke = new THREE.Clock();
+  if (location.search.includes('debug')) window.__com = { s, kamera, spiller, spawn: () => spawn() };
   let t = 0;
 
   // ---------- Bølger ----------
@@ -162,7 +144,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
   // ---------- Skyting ----------
   const ray = new THREE.Raycaster();
   function skyt() {
-    if (s.over || panel.åpen || !kontroll.isLocked) return;
+    if (s.over || panel.åpen || !kontroll.isLocked || spiller.aktiv !== 'våpen') return;
     if (t < s.nesteSkudd) return;
     let mag = s.magasiner[0];
     if (mag && mag.kuler <= 0) { s.magasiner.shift(); mag = s.magasiner[0]; }
@@ -276,73 +258,31 @@ function start(rot, { profil, kilde, vedSlutt }) {
   }
 
   // ---------- Input ----------
-  const tastNed = (e) => {
-    taster[e.code] = true;
-    if (e.code === 'KeyP') { settPause(!s.pauset); return; }
-    if (s.pauset) return;
+  // Bevegelse, hopp, sprint, kne og våpenbytte (1/2/Q) håndteres av spiller.js
+  const pause = lagPause(motor, spiller, { panel, vis: (på) => hud.pause(på), erOver: () => s.over });
+  motor.lytt(window, 'keydown', (e) => {
+    if (pause.på || e.repeat) return;
     if (panel.åpen) { panel.tast(e); return; }
     if (e.code === 'KeyR') lad();
     if (e.code === 'KeyF' || e.code === 'KeyV') stikk();
-    if (e.code === 'KeyE') { const k = nærmesteKasse(); if (k) åpneKasse(k); }
-    if (e.code === 'Space' && s.påBakken) s.fartY = 8.6;
-  };
-  const tastOpp = (e) => (taster[e.code] = false);
-  const museNed = (e) => { if (e.button === 0) { s.holderAvtrekker = true; skyt(); } if (e.button === 2) stikk(); };
-  const ingenMeny = (e) => e.preventDefault();
-  addEventListener('contextmenu', ingenMeny);
-  // P pauser alt, også midt i en oppgave (klokka stopper)
-  function settPause(på) {
-    if (s.over) return;
-    if (på) { s.pauset = true; hud.pause(true); if (kontroll.isLocked) kontroll.unlock(); }
-    else { s.pauset = false; hud.pause(false); if (!panel.åpen) kontroll.lock(); }
-    klokke.getDelta();
-  }
-  const museOpp = (e) => { if (e.button === 0) s.holderAvtrekker = false; };
-  const størrelse = () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); };
-  addEventListener('keydown', tastNed);
-  addEventListener('keyup', tastOpp);
-  addEventListener('mousedown', museNed);
-  addEventListener('mouseup', museOpp);
-  addEventListener('resize', størrelse);
-  kontroll.addEventListener('unlock', () => { if (!panel.åpen && !s.over) { s.pauset = true; hud.pause(true); } });
-  kontroll.addEventListener('lock', () => { s.pauset = false; hud.pause(false); });
-  hud.pauseKnapp(() => settPause(false), avslutt);
-  // Nettleseren kan nekte å låse musa rett etter en oppgave – vis pause så man kan klikke seg inn igjen
-  const låsFeil = () => { if (!panel.åpen && !s.over) { s.pauset = true; hud.pause(true); } };
-  document.addEventListener('pointerlockerror', låsFeil);
+    if (e.code === 'KeyE' && !spiller.plukkOpp()) { const k = nærmesteKasse(); if (k) åpneKasse(k); }
+  });
+  motor.lytt(window, 'mousedown', (e) => {
+    if (e.button === 2) return stikk();
+    if (e.button !== 0) return;
+    if (spiller.aktiv === 'kniv') return stikk();
+    s.holderAvtrekker = true; skyt();
+  });
+  motor.lytt(window, 'mouseup', (e) => { if (e.button === 0) s.holderAvtrekker = false; });
+  hud.pauseKnapp(() => pause.sett(false), slutt);
 
   // ---------- Løkke ----------
-  const fremover = new THREE.Vector3(), høyre = new THREE.Vector3();
-  let raf;
-  function løkke() {
-    raf = requestAnimationFrame(løkke);
-    const dt = Math.min(klokke.getDelta(), 0.05);
-    if (s.pauset || s.over) { composer.render(); return; }
+  motor.start((dt) => {
+    if (pause.på || s.over) return;
     t += dt;
-
-    // Bevegelse (ikke mens du løser oppgave – du «lader»)
-    let beveger = false;
-    if (!panel.åpen && kontroll.isLocked) {
-      const fart = (taster.ShiftLeft ? 7 : 4.5) * dt;
-      kamera.getWorldDirection(fremover); fremover.y = 0; fremover.normalize();
-      høyre.crossVectors(fremover, kamera.up);
-      const p = kamera.position;
-      if (taster.KeyW) { p.addScaledVector(fremover, fart); beveger = true; }
-      if (taster.KeyS) { p.addScaledVector(fremover, -fart); beveger = true; }
-      if (taster.KeyD) { p.addScaledVector(høyre, fart); beveger = true; }
-      if (taster.KeyA) { p.addScaledVector(høyre, -fart); beveger = true; }
-      kollider(p, 0.4, kart.hindringer, p.y - ØYEHØYDE);
-      p.x = THREE.MathUtils.clamp(p.x, -KART_STR + 0.5, KART_STR - 0.5);
-      p.z = THREE.MathUtils.clamp(p.z, -KART_STR + 0.5, KART_STR - 0.5);
-      if (s.holderAvtrekker) skyt();
-    }
-    // Hopp og tyngdekraft
-    const føtter = kamera.position.y - ØYEHØYDE;
-    const bakke = bakkeHøyde(kamera.position, 0.4, kart.hindringer, føtter);
-    s.fartY -= 18 * dt;
-    kamera.position.y = Math.max(bakke + ØYEHØYDE, kamera.position.y + s.fartY * dt);
-    if (kamera.position.y === bakke + ØYEHØYDE) s.fartY = 0;
-    s.påBakken = kamera.position.y <= bakke + ØYEHØYDE + 0.001;
+    // Man står stille mens man løser en oppgave (man «lader»)
+    spiller.oppdater(dt, t, !panel.åpen);
+    if (!panel.åpen && spiller.låst && s.holderAvtrekker && spiller.aktiv === 'våpen') skyt();
 
     // Ammokasser dukker opp tilfeldig (maks 2 om gangen)
     if (t >= s.nesteKasse) {
@@ -350,7 +290,7 @@ function start(rot, { profil, kilde, vedSlutt }) {
       s.nesteKasse = t + 25 + Math.random() * 20;
     }
     s.kasser.forEach((k, i) => { k.rotation.y = t * 1.2 + i; k.children[0].position.y = 0.35 + Math.sin(t * 3 + i) * 0.08; });
-    hud.kasseTips(!panel.åpen && !!nærmesteKasse());
+    hud.kasseTips(!panel.åpen && !!nærmesteKasse(), !panel.åpen && spiller.nærKastet());
 
     // Bølger og spawning
     if (s.bølge === 0) nyBølge();
@@ -364,14 +304,13 @@ function start(rot, { profil, kilde, vedSlutt }) {
     }
     if (s.pauseTil && t >= s.pauseTil) { s.pauseTil = 0; nyBølge(); }
 
-    // Zombier går mot spilleren – også mens du regner
-    const spiller = kamera.position;
+    // Zombier går mot spilleren – også mens du regner. De når deg ikke hvis du står høyere enn 1,6 m.
+    const sp = spiller.pos;
     for (const z of s.zombier) {
-      const dx = spiller.x - z.position.x, dz = spiller.z - z.position.z;
+      const dx = sp.x - z.position.x, dz = sp.z - z.position.z;
       const d = Math.hypot(dx, dz);
       const fart = s.fart * (z.userData.boss ? 0.8 : 1);
-      const spillerHøyt = spiller.y - ØYEHØYDE > 1.6;
-      if (d > 1.1 || spillerHøyt) {
+      if (d > 1.1 || sp.y > 1.6) {
         if (d > 0.9) {
           z.position.x += (dx / d) * fart * dt;
           z.position.z += (dz / d) * fart * dt;
@@ -389,45 +328,29 @@ function start(rot, { profil, kilde, vedSlutt }) {
     // Zombier skyver hverandre litt fra hverandre
     for (let i = 0; i < s.zombier.length; i++) for (let j = i + 1; j < s.zombier.length; j++) {
       const a = s.zombier[i].position, b = s.zombier[j].position;
-      const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
-      if (d < 0.8 && d > 0.001) { const k = (0.8 - d) / 2 / d; a.x += dx * k; a.z += dz * k; b.x -= dx * k; b.z -= dz * k; }
+      const ddx = a.x - b.x, ddz = a.z - b.z, d = Math.hypot(ddx, ddz);
+      if (d < 0.8 && d > 0.001) { const k = (0.8 - d) / 2 / d; a.x += ddx * k; a.z += ddz * k; b.x -= ddx * k; b.z -= ddz * k; }
     }
 
     if (s.hp <= 0) return slutt();
 
     for (let i = effekter.length - 1; i >= 0; i--) if (effekter[i](t)) effekter.splice(i, 1);
     kart.oppdater(t);
-    vapen.oppdater(dt, t, beveger);
     hud.oppdater(s, t, kamera, bølgeTema(s.bølge));
     panel.oppdater(dt);
-    composer.render();
-  }
-  løkke();
-  kontroll.lock();
+  });
+  spiller.lås();
 
   // ---------- Slutt ----------
   function slutt() {
+    if (s.over) return;
     s.over = true;
     profil.beste = Math.max(profil.beste || 0, s.bølge);
     lagreProfil(profil);
-    kontroll.unlock();
+    spiller.lås_opp();
     panel.lukk();
-    hud.slutt(s, () => { rydd(); vedSlutt(); });
-  }
-  function avslutt() { slutt(); }
-  function rydd() {
-    cancelAnimationFrame(raf);
-    removeEventListener('keydown', tastNed);
-    removeEventListener('keyup', tastOpp);
-    removeEventListener('mousedown', museNed);
-    removeEventListener('mouseup', museOpp);
-    removeEventListener('contextmenu', ingenMeny);
-    removeEventListener('resize', størrelse);
-    document.removeEventListener('pointerlockerror', låsFeil);
-    kontroll.dispose();
-    composer.dispose();
-    renderer.dispose();
-    rot.innerHTML = '';
+    hud.pause(false);
+    hud.slutt(s, () => { motor.rydd(); vedSlutt(); });
   }
 }
 
@@ -448,7 +371,7 @@ function lagHud(rot) {
     <div class="drapbonus">+1</div>
     <div class="skadeblink"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
-      <p class="kontroller">WASD gå · Mellomrom hopp · Shift løp · E ammokasse · Mus sikt · Klikk skyt · F/høyreklikk kniv · R lad (løs oppgave) · 1–4 svar · H hint · P pause</p></div>
+      <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · E ammokasse · Mus sikt · Klikk skyt · 1 våpen · 2 kniv · Q kast · F/høyreklikk kniv · R lad (løs oppgave) · 1–4 svar · H hint · P pause</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
   const $ = (q) => el.querySelector(q);
@@ -458,7 +381,10 @@ function lagHud(rot) {
     melding(a, b, sek) { $('.m1').textContent = a; $('.m2').textContent = b; $('.melding').classList.add('vis'); meldingTil = performance.now() + sek * 1000; },
     treff(hs) { const m = $('.treffmerke'); m.className = 'treffmerke vis' + (hs ? ' hs' : ''); setTimeout(() => (m.className = 'treffmerke'), 120); },
     skadet() { $('.skadeblink').classList.add('vis'); clearTimeout(this._s); this._s = setTimeout(() => $('.skadeblink').classList.remove('vis'), 150); },
-    kasseTips(vis) { $('.kassetips').classList.toggle('skjult', !vis); },
+    kasseTips(kasse, våpen) {
+      $('.kassetips').classList.toggle('skjult', !kasse && !våpen);
+      $('.kassetips').textContent = våpen ? 'E = plukk opp våpenet' : 'E = åpne ammokasse (lett oppgave, +10 skudd)';
+    },
     drapBonus() { const d = $('.drapbonus'); d.classList.remove('vis'); void d.offsetWidth; d.classList.add('vis'); },
     pause(på) { $('.pause').classList.toggle('skjult', !på); },
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },

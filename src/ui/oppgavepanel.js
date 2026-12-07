@@ -51,9 +51,9 @@ export function lagOppgavepanel(rot) {
   }
   function lukkOgFortsett(ny) {
     if (tilstand !== 'resultat') return;
-    const st = streak;
+    const st = streak, varRiktig = valg === o.riktigIndeks;
     api.lukk();
-    cb.vedLukk(st, ny);
+    cb.vedLukk(st, ny, varRiktig);
   }
 
   const api = {

@@ -2,7 +2,7 @@ import { TEMAER } from '../oppgaver/temaer.js';
 import { ALLE } from '../oppgaver/oppgavekilde.js';
 import { hentProfil, settAktivtNavn, aktivtNavn, level, xpForLevel, mestret, synkFraSky } from '../profil/profil.js';
 import { MODI } from '../modi/register.js';
-import { formaterTid } from '../modi/blink/blink.js';
+import { formaterTid } from '../spill/stoppeklokke.js';
 import { hentToppliste } from '../nett/toppliste.js';
 
 export function visHjem(rot, startModus) {
@@ -28,12 +28,14 @@ export function visHjem(rot, startModus) {
     <main>
       <section class="modi">
         <h2>Spill</h2>
-        ${MODI.map((m) => `<button class="modus ${m.kommer ? 'last' : ''}" data-id="${m.id}" ${m.kommer ? 'disabled' : ''}>
-          <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>`).join('')}
+        ${MODI.map((m) => `<div class="modusrad"><button class="modus ${m.kommer ? 'last' : ''}" data-id="${m.id}" ${m.kommer ? 'disabled' : ''}>
+          <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>
+          ${m.harTest ? `<button class="testknapp" data-id="${m.id}" title="Uten matteoppgaver – tiden lagres ikke">Test</button>` : ''}</div>`).join('')}
         <h2>Lagkamerater</h2>
         <div class="makkere liten">Laster …</div>
-        <h2>Blinkskyting – beste tider</h2>
-        <div class="toppliste liten">Laster …</div>
+        <h2>Beste tider</h2>
+        <div class="topplister"><div><h3>Blinkskyting</h3><div class="toppliste liten" data-modus="blink">Laster …</div></div>
+        <div><h3>Parkour</h3><div class="toppliste liten" data-modus="parkour">Laster …</div></div></div>
         <p class="liten">Beste bølge: ${p.beste || 0} · Feilbank: ${p.feilbank.length} oppgaver · ${ALLE.length} oppgaver i banken</p>
       </section>
       <section>
@@ -69,12 +71,12 @@ export function visHjem(rot, startModus) {
         <br><small>Sist aktiv ${new Date(a.oppdatert).toLocaleString('no-NO', { dateStyle: 'short', timeStyle: 'short' })}</small></div>`;
     }).join('') : 'Ingen andre spillere ennå.';
   }).catch(() => { const el = rot.querySelector('.makkere'); if (el) el.textContent = 'Fikk ikke kontakt med serveren.'; });
-  hentToppliste().then((liste) => {
-    const el = rot.querySelector('.toppliste');
-    if (el) el.innerHTML = liste.length ? liste.map((r, i) => `<div class="topprad"><b>${i + 1}.</b> ${r.navn} <span>${formaterTid(r.tid)}</span></div>`).join('') : 'Ingen tider ennå.';
-  });
+  rot.querySelectorAll('.toppliste').forEach((el) => hentToppliste(el.dataset.modus).then((liste) => {
+    el.innerHTML = liste.length ? liste.map((r, i) => `<div class="topprad"><b>${i + 1}.</b> ${r.navn} <span>${formaterTid(r.tid)}</span></div>`).join('') : 'Ingen tider ennå.';
+  }));
   rot.querySelector('.bytt').onclick = () => velgSpiller(rot, () => visHjem(rot, startModus));
   rot.querySelectorAll('.modus:not([disabled])').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p)));
+  rot.querySelectorAll('.testknapp').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p, { test: true })));
 }
 
 function velgSpiller(rot, ferdig) {
