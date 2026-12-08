@@ -7,7 +7,7 @@ import { tekstur } from '../../grafikk/teksturer.js';
 import { lagBlink } from '../../grafikk/blink.js';
 import { lagreProfil } from '../../profil/profil.js';
 import { lagreTid } from '../../nett/toppliste.js';
-import { VÅPEN, ZOOM_FOV } from './innstillinger.js';
+import { VÅPEN, ZOOM_FOV, ROLIG_SEK } from './innstillinger.js';
 
 // Blinkskyting på tid: ett skudd per forsøk, poeng 10–1 etter hvor nær midten. Bom: +10 s, −5 poeng, nytt forsøk.
 // Treff = neste våpen. Bom = tilbake til pistolen. Klokka går hele tiden.
@@ -35,11 +35,13 @@ function start(rot, { profil, vedSlutt, test = false }) {
   const hud = lagHud(rot);
   const klokke = lagStoppeklokke();
 
-  const s = { nr: 0, kuler: 0, fase: 'skyt', bom: 0, over: false, zoom: false, t: 0, splitter: [], sisteSplit: 0, poeng: 0, poengPer: [] };
+  const s = { nr: 0, kuler: 0, fase: 'skyt', bom: 0, over: false, zoom: false, siktetFra: 0, t: 0, splitter: [], sisteSplit: 0, poeng: 0, poengPer: [] };
   const pause = lagPause(motor, spiller, {
     vis: (på) => hud.pause(på), erOver: () => s.over,
     vedEndring: (på) => (på ? klokke.stopp() : klokke.fortsett()),
   });
+
+  if (location.search.includes('debug')) window.__com = { s, kamera, settVåpen: (i) => settVåpen(i) };
 
   function settVåpen(i) {
     const v = VÅPEN[i];
@@ -66,9 +68,11 @@ function start(rot, { profil, vedSlutt, test = false }) {
     nyttForsøk();
   }
 
-  // Siktet svaier mer for hvert våpen (verdier i skjermkoordinater, -1..1)
+  // Siktet svaier mer for hvert våpen (verdier i skjermkoordinater, -1..1).
+  // Når du sikter inn, står siktet helt stille i ROLIG_SEK sekunder før svaien kommer gradvis tilbake.
   const sving = () => {
-    const a = VÅPEN[s.nr].sving * (s.zoom ? 0.6 : 1) * 10;
+    let a = VÅPEN[s.nr].sving * 10;
+    if (s.zoom) a *= 0.6 * THREE.MathUtils.smoothstep(s.t - s.siktetFra, ROLIG_SEK, ROLIG_SEK + 0.4);
     return { x: (Math.sin(s.t * 1.3) + Math.sin(s.t * 3.1) * 0.3) * a, y: Math.cos(s.t * 1.7) * a };
   };
 
@@ -97,6 +101,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   function settZoom(på) {
     if (s.zoom === på) return;
     s.zoom = på;
+    s.siktetFra = s.t;
     const kikkert = på && VÅPEN[s.nr].kikkert;
     kamera.fov = !på ? 70 : kikkert ? ZOOM_FOV : 45;
     kamera.updateProjectionMatrix();
@@ -117,7 +122,9 @@ function start(rot, { profil, vedSlutt, test = false }) {
     s.t += dt;
     spiller.oppdater(dt, s.t);
     blink.oppdater(s.t, VÅPEN[s.nr]);
-    hud.oppdater(klokke.tid(), s, sving());
+    const sv = sving();
+    spiller.vapen.svai(s.zoom ? sv.x : 0, s.zoom ? sv.y : 0); // siktet inn: våpenets sikte følger svaien
+    hud.oppdater(klokke.tid(), s, sv);
   });
 
   function ferdig() {

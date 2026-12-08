@@ -5,7 +5,7 @@ export function lagStoppeklokke() {
     tid: () => (pauseStart || performance.now()) - start - pauset,
     stopp() { if (!pauseStart) pauseStart = performance.now(); },
     fortsett() { if (pauseStart) { pauset += performance.now() - pauseStart; pauseStart = 0; } },
-    trekkFra(ms) { start += ms; }, // f.eks. −30 s bonus i parkour
+    trekkFra(ms) { start += ms; }, // negativ ms legger til tid (bom-straff i Blink og Parkour)
   };
 }
 

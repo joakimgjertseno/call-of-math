@@ -13,12 +13,14 @@ import { NIVÅER, FORDELER } from './nivaer.js';
 
 // Parkour på tid i en lys klosseverden, uten fiender. Bare kniven i hånda (våpen kan plukkes opp i bonusområdene).
 // Terminaler (E): grønn åpner porten inn til nivået, gul porten ut, lilla gir en fordel
-// (flammeresistens, gjeller, dobbelthopp), oransje gir ett skudd på bonusblinken (−30 s ved treff).
+// (flammeresistens, gjeller, dobbelthopp), oransje gir ett skudd på blinken.
+// Etter hvert nivå MÅ du skyte på blinken før neste nivå låses opp: treff = ingen straff, bom = +15 s (låses opp likevel).
+// Flammeresistens og gjeller varer 30 s fra du går inn i nivået (starter på nytt hvis du dør).
 // Lava = død med en gang. Magma = død uten flammeresistens. Død = tilbake til starten av nivået. Klokka går hele tiden.
 // Fysikk tilpasset klosser: sprinthopp over 3 klosser, vanlig hopp over 2, hopp 1 kloss opp.
 const FYSIKK = { gå: 4.3, sprint: 6.6, kne: 1.8, svøm: 3.0, hopp: 9.2, tyngde: 32, sprett: 15.5, klatre: 3.2 };
 const PUST = 5; // sekunder under vann uten gjeller
-const BONUS_TREKK = 30000; // ms
+const BOM_STRAFF = 15000; // ms lagt til tiden når du bommer på blinken
 const XP_NIVÅ = 20;
 
 export const parkourModus = {
@@ -27,7 +29,7 @@ export const parkourModus = {
   beskrivelse: '7 nivåer på tid – hopp, kryp og dykk',
   start,
   harTest: true,
-  testTekst: 'Fly med dobbelttrykk på Mellomrom.',
+  testTekst: 'Fly med 2× Mellomrom, 2×W = superfart.',
 };
 
 function start(rot, { profil, vedSlutt, test = false }) {
@@ -80,12 +82,22 @@ function start(rot, { profil, vedSlutt, test = false }) {
   const s = {
     nivå: 0, over: false, t: 0, død: 0, bonus: 0, dødPerNivå: NIVÅER.map(() => 0),
     fordeler: new Set(), pust: PUST, bonusSkudd: 0, splitter: [], sisteSplit: 0,
+    skutt: new Set(), // nivåer der du har skutt på blinken (låser opp neste)
+    nivåStart: -99, startet: -1, // når du gikk inn i nivået (fordeler med varighet regnes fra da), og hvilket nivå
   };
   const pause = lagPause(motor, spiller, {
     vis: (på) => hud.pause(på), erOver: () => s.over,
     vedEndring: (på) => (på ? klokke.stopp() : klokke.fortsett()),
   });
   if (location.search.includes('debug')) window.__com = { s, spiller, b, nivåer, verden };
+
+  // Har du fordelen akkurat nå? Fordeler med varighet (flamme, gjeller) varer 30 s fra du gikk inn i nivået.
+  function harFordel(f) {
+    if (!s.fordeler.has(f)) return false;
+    const v = FORDELER[f].varighet;
+    return !v || s.t - s.nivåStart < v;
+  }
+  const igjenAv = (f) => (FORDELER[f].varighet ? Math.max(0, FORDELER[f].varighet - (s.t - s.nivåStart)) : null);
 
   function giFordel(f) {
     s.fordeler.add(f);
@@ -107,17 +119,26 @@ function start(rot, { profil, vedSlutt, test = false }) {
     s.dødPerNivå[s.nivå]++;
     hud.død(s.død);
     s.pust = PUST;
+    if (s.startet === s.nivå) s.nivåStart = s.t; // tiden på fordelene starter på nytt
     hud.melding('DU DØDE', `${årsak} – tilbake til starten av nivå ${s.nivå + 1}`);
     spiller.teleporter(nivåer[s.nivå].spawn, 0);
   }
 
   // ---------- Terminaler ----------
-  const nærmesteTerminal = () => b.terminaler.find((t) => !t.ferdig && t.nivå === s.nivå
+  // (startterminalen til neste nivå tas med, så den kan si fra at nivået er låst)
+  const nærmesteTerminal = () => b.terminaler.find((t) => !t.ferdig && (t.nivå === s.nivå || (t.type === 'start' && t.nivå === s.nivå + 1))
     && t.pos.distanceTo(spiller.pos) < 2.3 && !(t.type === 'fordel' && s.fordeler.has(t.fordel)));
 
   function brukTerminal(t) {
     const n = nivåer[t.nivå];
-    if (t.type === 'start') { t.ferdig = true; s.bonusSkudd = 0; b.åpne(n.startPort); spiller.taVåpen(); hud.melding(`NIVÅ ${t.nivå + 1}`, `${n.navn} – ${n.tips}`); }
+    if (t.type === 'start') {
+      if (t.nivå > 0 && !s.skutt.has(t.nivå - 1)) { hud.melding('NIVÅET ER LÅST', 'Skyt på blinken først (oransje terminal bak deg)'); return; }
+      // Tidsbegrensede fordeler fra forrige nivå forsvinner
+      for (const f of [...s.fordeler]) if (FORDELER[f].varighet && f !== n.fordel) s.fordeler.delete(f);
+      hud.fordeler(s.fordeler);
+      s.nivåStart = s.t; s.startet = t.nivå;
+      t.ferdig = true; s.bonusSkudd = 0; b.åpne(n.startPort); spiller.taVåpen(); hud.melding(`NIVÅ ${t.nivå + 1}`, `${n.navn} – ${n.tips}`);
+    }
     if (t.type === 'fordel') { t.ferdig = true; giFordel(t.fordel); hud.melding(FORDELER[t.fordel].navn.toUpperCase(), FORDELER[t.fordel].tekst); }
     if (t.type === 'slutt') {
       t.ferdig = true;
@@ -127,7 +148,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
       b.åpne(n.sluttPort);
       if (!test) profil.xp += XP_NIVÅ;
       if (t.nivå === nivåer.length - 1) return ferdig();
-      hud.melding('PORTEN ER ÅPEN', 'Bonus: plukk opp våpenet og treff blinken for −30 s (valgfritt)');
+      hud.melding('PORTEN ER ÅPEN', 'Ta våpenet og skyt på blinken for å låse opp neste nivå (bom = +15 s)');
     }
     if (t.type === 'bonus') {
       if (!spiller.tilstand.harVåpen) { hud.melding('PLUKK OPP VÅPENET FØRST', 'E ved våpenet'); return; }
@@ -146,11 +167,14 @@ function start(rot, { profil, vedSlutt, test = false }) {
     spiller.vapen.skyt();
     blink.gruppe.updateMatrixWorld(true);
     ray.setFromCamera({ x: 0, y: 0 }, kamera);
+    s.skutt.add(s.nivå);
     if (blink.treff(ray)) {
       s.bonus++;
-      klokke.trekkFra(BONUS_TREKK);
-      hud.melding('−30 SEKUNDER!', 'Fortsett til neste nivå');
-    } else hud.melding('BOM', 'Ingen tidsbonus på dette nivået');
+      hud.melding('TREFF!', 'Neste nivå er låst opp');
+    } else {
+      klokke.trekkFra(-BOM_STRAFF);
+      hud.melding('BOM – +15 SEKUNDER', 'Neste nivå er låst opp likevel');
+    }
   }
 
   // ---------- Input ----------
@@ -183,22 +207,24 @@ function start(rot, { profil, vedSlutt, test = false }) {
     blink.oppdater(s.t, { fart: 1.2 + s.nivå * 0.15, utslag: 3 });
     bakkeVåpen.rotation.y = s.t;
 
-    // Når spilleren går fra bonusrommet inn på neste startplattform, er vi på neste nivå
+    // Når spilleren har skutt på blinken og går inn på neste startplattform, er vi på neste nivå
     const neste = nivåer[s.nivå + 1];
-    if (neste && spiller.pos.z < neste.spawn.z + 0.5) gåTilNivå(s.nivå + 1);
+    if (neste && s.skutt.has(s.nivå) && spiller.pos.z < neste.spawn.z + 0.5) gåTilNivå(s.nivå + 1);
 
     // Farer
     const st = spiller.tilstand;
     if (verden.rørerLava(spiller.pos)) dø('Du falt i lavaen');
     else if (spiller.pos.y < lavaY - 2) dø('Du falt');
-    else if (st.påBakken && st.støtte?.magma && !s.fordeler.has('flamme')) dø('Magma brenner – du trenger flammeresistens');
-    if (st.underVann && !s.fordeler.has('gjeller')) { s.pust -= dt; if (s.pust <= 0) dø('Druknet – du trenger gjeller'); }
+    else if (st.påBakken && st.støtte?.magma && !harFordel('flamme')) dø(s.fordeler.has('flamme') ? 'Flammeresistensen gikk ut' : 'Magma brenner – du trenger flammeresistens');
+    // På undervannsnivået teller hele vannet (også rett under glasstaket)
+    const underVann = st.underVann || (nivåer[s.nivå].underVann && st.iVann);
+    if (underVann && !harFordel('gjeller')) { s.pust -= dt; if (s.pust <= 0) dø(s.fordeler.has('gjeller') ? 'Druknet – gjellene gikk ut' : 'Druknet – du trenger gjeller'); }
     else s.pust = Math.min(PUST, s.pust + dt * 2);
 
     const t = nærmesteTerminal();
     const våpenNær = bakkeVåpen.visible && bakkeVåpen.position.distanceTo(kamera.position) < 2.5;
     hud.tips(våpenNær ? 'E = plukk opp våpen' : t ? `E = ${tipsTekst(t)}` : '');
-    hud.oppdater(klokke.tid(), s, st, PUST);
+    hud.oppdater(klokke.tid(), s, st, PUST, igjenAv);
   });
 
   function ferdig() {
@@ -221,7 +247,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   hud.melding('PARKOUR', 'Gå til terminalen (grønn) og trykk E for å starte');
 }
 
-const tipsTekst = (t) => ({ start: 'start nivået', slutt: 'åpne porten', fordel: `ta ${FORDELER[t.fordel]?.navn}`, bonus: 'ett skudd på bonusblinken' }[t.type]);
+const tipsTekst = (t) => ({ start: 'start nivået', slutt: 'åpne porten', fordel: `ta ${FORDELER[t.fordel]?.navn}`, bonus: 'ett skudd på blinken (låser opp neste nivå)' }[t.type]);
 
 // Lys dag: blå himmel, sol med skygger som følger spilleren, og flate skyer i klossestil
 function byggOmgivelser(scene) {
@@ -250,13 +276,13 @@ function lagHud(rot, test) {
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
-    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div><div class="dodsteller">☠ 0 dødsfall</div>${test ? '<div class="testmerke">TEST · 2× Mellomrom = fly</div>' : ''}</div>
+    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div><div class="dodsteller">☠ 0 dødsfall</div>${test ? '<div class="testmerke">GOD MODE · 2× Mellomrom = fly · 2×W = superfart</div>' : ''}</div>
     <div class="gungame nivabar"></div>
     <div class="fordeler"></div>
     <div class="maalere"><div class="maaler pust skjult"><span>Pust</span><div><i></i></div></div></div>
     <div class="kassetips skjult"></div>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
-    <div class="pause skjult"><h2>PAUSE</h2><p class="kontroller">Klokka står stille.<br>WASD gå · 2×W sprint · Shift kne/kryp · Mellomrom hopp/svøm opp · E bruk · 1 våpen · 2 kniv · Q kast · P pause</p>
+    <div class="pause skjult"><h2>PAUSE</h2><p class="kontroller">Klokka står stille.<br>WASD gå · 2×W sprint · Shift kne/kryp/dykk · Mellomrom hopp/svøm opp · E bruk · 1 våpen · 2 kniv · Q kast · P pause</p>
       <button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt</button></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
@@ -267,14 +293,23 @@ function lagHud(rot, test) {
       $('.tema').textContent = `Nivå ${i + 1}/${NIVÅER.length} · ${n.navn}`;
       $('.nivabar').innerHTML = NIVÅER.map((m, j) => `<span class="${j < i ? 'ferdig' : j === i ? 'aktiv' : ''}">${j + 1}</span>`).join('');
     },
-    fordeler(set) { $('.fordeler').innerHTML = [...set].map((f) => `<span title="${FORDELER[f].tekst}">${FORDELER[f].ikon} ${FORDELER[f].navn}</span>`).join(''); },
+    fordeler(set) { $('.fordeler').innerHTML = [...set].map((f) => `<span data-f="${f}" title="${FORDELER[f].tekst}">${FORDELER[f].ikon} ${FORDELER[f].navn}<b></b></span>`).join(''); },
     død(n) { const d = $('.dodsteller'); d.textContent = `☠ ${n} dødsfall`; d.classList.remove('blink'); void d.offsetWidth; d.classList.add('blink'); },
     tips(tekst) { $('.kassetips').classList.toggle('skjult', !tekst); $('.kassetips').textContent = tekst; },
     melding(a, b) { $('.m1').textContent = a; $('.m2').textContent = b; $('.melding').classList.add('vis'); meldingTil = performance.now() + 2500 + b.length * 25; },
     pause(på) { $('.pause').classList.toggle('skjult', !på); },
     pauseKnapper(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
-    oppdater(ms, s, st, pustMaks) {
+    oppdater(ms, s, st, pustMaks, igjenAv) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
+      // Nedtelling på fordeler med varighet
+      el.querySelectorAll('.fordeler span[data-f]').forEach((sp) => {
+        const igjen = igjenAv(sp.dataset.f);
+        if (igjen === null) return;
+        const startet = s.startet === s.nivå; // før du har startet nivået står den på 30 s
+        sp.querySelector('b').textContent = ` ${startet ? Math.ceil(igjen) : 30} s`;
+        sp.classList.toggle('utgått', startet && igjen <= 0);
+        sp.classList.toggle('snart', startet && igjen > 0 && igjen < 8);
+      });
       $('.blink-tid').textContent = formaterTid(ms);
       $('.pust').classList.toggle('skjult', s.pust >= pustMaks);
       $('.pust i').style.width = `${(s.pust / pustMaks) * 100}%`;
@@ -284,7 +319,7 @@ function lagHud(rot, test) {
       sl.classList.remove('skjult');
       const rekord = !før || total < før;
       sl.innerHTML = `<h2>${rekord ? 'NY PERSONLIG REKORD!' : 'BANEN FULLFØRT'}</h2>
-        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.død}</b>dødsfall</div><div><b>${s.bonus}</b>bonus (−30 s)</div></div>
+        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.død}</b>dødsfall</div><div><b>${s.bonus}/${nivåer.length - 1}</b>blinktreff</div></div>
         ${før ? `<p>Forrige beste: ${formaterTid(før)}</p>` : ''}
         <table class="record splitter"><tr><th>Nivå</th><th>Tid</th><th>Dødsfall</th></tr>
         ${nivåer.map((n, i) => `<tr><td>${i + 1}. ${n.navn}</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td><td>${s.dødPerNivå[i]}</td></tr>`).join('')}</table>

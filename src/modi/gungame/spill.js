@@ -76,7 +76,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     kikkert: false, punch: new THREE.Vector2(), xp: 0, tavle: false,
   };
   let t = 0;
-  if (location.search.includes('debug')) window.__com = { THREE, skudd: (...a) => skudd(...a), s, deltakere, meg, kamera, spiller, arena, tid: () => t, skad: (...a) => skad(...a), drep: (...a) => drep(...a) };
+  if (location.search.includes('debug')) window.__com = { s, deltakere, meg, kamera, spiller, arena, tid: () => t, skad: (...a) => skad(...a), drep: (...a) => drep(...a) };
 
   // ---------- Treffbokser ----------
   // Kropp og hode som bokser rundt føttene (samme for spillere og bots)

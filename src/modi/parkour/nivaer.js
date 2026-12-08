@@ -1,6 +1,6 @@
 // De 7 parkournivåene i klosseverdenen, fra lett til vanskelig.
 // Hvert nivå: startplattform (terminal åpner porten) → banen under → sluttplattform
-// (terminal åpner porten) → bonusområde (valgfritt: våpen + blink = −30 s).
+// (terminal åpner porten) → blinkområde: ta våpenet og skyt på blinken for å låse opp neste nivå (bom = +15 s).
 // Lava under hele banen: berører du den, dør du med en gang.
 // Grenser for hopp står i bygger.js (MAKS_HULL); bygger.hopp() advarer hvis noe blir umulig.
 export const NIVÅER = [
@@ -48,19 +48,28 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Kloakken', tips: 'Is: få opp farten og hopp fra kanten. Mellomrom = svøm opp',
-    fordel: 'gjeller', // tunnelen er for lang til å holde pusten
+    navn: 'Dypet', tips: 'Hele nivået er under vann. Mellomrom = opp, Shift = dykk. Gjellene varer 30 s – så har du bare pusten',
+    fordel: 'gjeller', underVann: true,
     bygg(b) {
+      b.undervann([
+        ['åpent', 2],
+        ['hull', -2, 0], // nede til venstre
+        ['åpent', 2],
+        ['hull', 1, 3], // oppe til høyre
+        ['åpent', 2],
+        ['søyler', 5],
+        ['åpent', 1],
+        ['lavt', 4], // svøm langs bunnen
+        ['åpent', 1],
+        ['hull', -2, 3], ['åpent', 1], ['hull', 1, 0], // S-sving: opp til venstre, ned til høyre
+        ['åpent', 2],
+        ['høyt', 4], // svøm langs taket
+        ['åpent', 1],
+        ['hull', 0, 1, 1], // smalt hull i midten
+        ['åpent', 2],
+      ]);
       b.plattform(2, { bredde: 1, type: 'stein' });
-      b.vann(14);
-      b.plattform(2, { bredde: 1, type: 'stein' });
-      b.hopp(2); b.hopp(2, { dx: 1 });
-      b.is(5); b.hopp(4, { fraIs: true }); // langt ishopp
-      b.hopp(2, { dy: 1 });
-      b.plattform(1, { bredde: 1, type: 'stein' });
-      b.vann(6);
-      b.plattform(2, { bredde: 1, type: 'stein' });
-      b.hopp(3); b.hopp(2, { dy: 1 }); b.hopp(2, { dx: -1, dy: -1 });
+      b.hopp(2); b.hopp(2, { dy: 1 });
     },
   },
   {
@@ -84,14 +93,14 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Isgruva', tips: 'Lange hopp fra isen, smale vegger og magma',
+    navn: 'Isgruva', tips: 'Lange hopp fra isen og smale vegger',
     bygg(b) {
       b.is(4); b.hopp(4, { fraIs: true, type: 'is' });
       b.is(3); b.hopp(4, { fraIs: true });
       b.hopp(3); b.hopp(2, { dx: 1 }); b.hopp(2, { dy: 1 });
       b.neo({ smal: true });
       b.hopp(3, { dy: -1 });
-      b.magma(4); b.hopp(3, { type: 'magma' }); b.hopp(3);
+      b.hopp(2, { lengde: 3, type: 'mur' }); b.hopp(3); b.hopp(3);
       b.stige(4);
       b.hopp(4, { dy: -2 });
       b.neo({ side: -1, smal: true });
@@ -114,14 +123,14 @@ export const NIVÅER = [
       b.plattform(1, { bredde: 1, type: 'stein' });
       b.høyVegg();
       b.hopp(4, { dy: -2 });
-      b.magma(3);
+      b.hopp(2, { lengde: 2, type: 'mur' });
       b.hopp(3, { dy: -1 }); b.hopp(2, { dy: 1 }); b.hopp(3);
     },
   },
 ];
 
 export const FORDELER = {
-  flamme: { navn: 'Flammeresistens', ikon: '🔥', tekst: 'Gå trygt på magma (lava dreper fortsatt)' },
-  gjeller: { navn: 'Gjeller', ikon: '🫧', tekst: 'Puste under vann' },
+  flamme: { navn: 'Flammeresistens', ikon: '🔥', tekst: 'Gå trygt på magma i 30 s (lava dreper fortsatt)', varighet: 30 },
+  gjeller: { navn: 'Gjeller', ikon: '🫧', tekst: 'Puste under vann i 30 s', varighet: 30 },
   dobbelthopp: { navn: 'Dobbelthopp', ikon: '⤊', tekst: 'Hopp en gang til i lufta' },
 };

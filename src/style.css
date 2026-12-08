@@ -176,3 +176,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gg table { border-collapse: collapse; min-width: 420px; }
 .gg th, .gg td { padding: 5px 12px; text-align: left; } .gg th { color: var(--dempet); font-weight: 400; font-size: 12px; letter-spacing: 1px; }
 .gg tr.meg td { color: var(--aksent); }
+.fordeler span.snart { border-color: var(--gull); color: var(--gull); }
+.fordeler span.utgått { opacity: .45; text-decoration: line-through; }

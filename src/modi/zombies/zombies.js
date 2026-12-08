@@ -42,7 +42,7 @@ export const zombiesModus = {
   beskrivelse: 'Vietnam-jungelen. Tjen penger, kjøp våpen på veggene og lås opp kartet.',
   start,
   harTest: true, // Test-knapp i menyen
-  testTekst: 'Uendelig penger og ammo, fly med dobbelthopp.',
+  testTekst: 'Uendelig penger og ammo. Fly med 2× Mellomrom, 2×W = superfart.',
 };
 
 // nett (co-op): { rolle: 'vert' | 'gjest', send, på, vedLukket, lukk, medNavn }.

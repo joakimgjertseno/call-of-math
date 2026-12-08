@@ -28,7 +28,7 @@ export function visHjem(rot, startModus) {
       <section class="modi">
         <h2>Spill</h2>
         ${MODI.map((m) => `<div class="modusrad"><button class="modus ${m.kommer ? 'last' : ''}" data-id="${m.id}" ${m.kommer ? 'disabled' : ''}>
-          <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>${m.harTest ? `<button class="knapp sekundar testknapp" data-id="${m.id}" title="${m.testTekst || ''} Rekorder lagres ikke.">Test</button>` : ''}</div>`).join('')}
+          <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>${m.harTest ? `<button class="knapp sekundar testknapp" data-id="${m.id}" title="${m.testTekst || ''} Rekorder lagres ikke.">GOD MODE</button>` : ''}</div>`).join('')}
         <h2>Lagkamerater</h2>
         <div class="makkere liten">Laster …</div>
       </section>

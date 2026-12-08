@@ -101,6 +101,56 @@ export function lagBygger(scene, verden) {
       for (let dx = -1; dx <= 1; dx++) for (let d = -5; d <= -1; d++) { S(m.x + dx, m.y + d, m.z + 1, 'stein'); S(m.x + dx, m.y + d, m.z - lengde, 'stein'); }
       m.z -= lengde;
     },
+    // Undervannsbane: lukket tunnel (5 bred, 5 dyp) full av vann under et glasstak, med hindre.
+    // Åpent basseng i starten (hopp ned i det) og i slutten (svøm opp og hopp ut).
+    // En høy mur over inngangen hindrer at man går på glasstaket.
+    // hindre (i rekkefølge langs banen), høyde 0 = bunnen, 4 = øverst under taket:
+    //   ['åpent', n]            n rader uten hindre
+    //   ['hull', x, y, b = 2]   vegg med et b×2-hull; x = venstre kant (−2…2), y = nederste rad
+    //   ['søyler', n]           annenhver rad med forskjøvne søyler – svøm i sikksakk
+    //   ['lavt', n]             taket senkes: bare de to nederste radene er åpne
+    //   ['høyt', n]             bunnen heves: bare de to øverste radene er åpne
+    undervann(hindre) {
+      const bunnY = m.y - 6, vY = (h) => m.y - 5 + h; // vannrad h (0–4)
+      const rad = (z, åpenTopp) => {
+        for (let dx = -2; dx <= 2; dx++) {
+          S(m.x + dx, bunnY, z, 'stein');
+          for (let h = 0; h <= 4; h++) S(m.x + dx, vY(h), z, 'vann');
+          if (!åpenTopp) S(m.x + dx, m.y, z, 'glass');
+        }
+        for (const s of [-3, 3]) for (let y = bunnY; y <= m.y; y++) S(m.x + s, y, z, 'stein');
+      };
+      const fast = (dx, h, z) => S(m.x + dx, vY(h), z, 'stein');
+      // Bakvegg under startplattformen
+      for (let dx = -2; dx <= 2; dx++) for (let y = bunnY; y < m.y; y++) S(m.x + dx, y, m.z + 1, 'stein');
+      rad(m.z, true); rad(m.z - 1, true); m.z -= 2; // inngangsbasseng
+      for (let dx = -6; dx <= 6; dx++) for (let y = m.y; y <= m.y + 3; y++) S(m.x + dx, y, m.z, 'mur'); // mur over inngangen
+      for (const [type, a, b2, c = 2] of hindre) {
+        if (type === 'åpent') { for (let i = 0; i < a; i++) rad(m.z - i, false); m.z -= a; }
+        if (type === 'hull') {
+          rad(m.z, false);
+          for (let dx = -2; dx <= 2; dx++) for (let h = 0; h <= 4; h++) if (!(dx >= a && dx < a + c && h >= b2 && h < b2 + 2)) fast(dx, h, m.z);
+          m.z -= 1;
+        }
+        if (type === 'søyler') {
+          // Annenhver rad har søyler, og søylene står forskjøvet fra rad til rad
+          for (let i = 0; i < a; i++) {
+            rad(m.z - i, false);
+            if (i % 2) continue;
+            const søyler = (i / 2) % 2 ? [-1, 1] : [-2, 0, 2];
+            for (const dx of søyler) for (let h = 0; h <= 4; h++) fast(dx, h, m.z - i);
+          }
+          m.z -= a;
+        }
+        if (type === 'lavt' || type === 'høyt') {
+          for (let i = 0; i < a; i++) { rad(m.z - i, false); for (let dx = -2; dx <= 2; dx++) for (const h of type === 'lavt' ? [2, 3, 4] : [0, 1, 2]) fast(dx, h, m.z - i); }
+          m.z -= a;
+        }
+      }
+      rad(m.z, true); rad(m.z - 1, true); m.z -= 2; // utgangsbasseng
+      for (let dx = -2; dx <= 2; dx++) for (let y = bunnY; y < m.y; y++) S(m.x + dx, y, m.z, 'stein'); // kanten man klatrer opp på
+      m.z -= 1;
+    },
     // Vegg man må over med dobbelthopp (2 klosser høy)
     høyVegg(type = 'mur') {
       const y0 = m.y, z0 = m.z;

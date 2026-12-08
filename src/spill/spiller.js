@@ -21,7 +21,7 @@ export function lagSpiller(motor, valg = {}) {
     start = new THREE.Vector3(0, 0, 0), grenser = null,
     harVåpen = true, våpenValg = {}, kanKaste = true, omgivelser = null,
     egneVåpentaster = false, // true: modusen styrer 1/2/3 selv (Zombies har primær, pistol og kniv)
-    kanFly = false, // testmodus: dobbeltrykk Mellomrom = fly av/på (Mellomrom opp, Shift ned)
+    kanFly = false, // GOD MODE: dobbeltrykk Mellomrom = fly av/på (Mellomrom opp, Shift ned), 2×W = superfart
   } = valg;
   const F = { ...STANDARD, ...valg.fysikk };
   // Aktive lister denne framen (byttes ut hver frame hvis omgivelser er gitt)
@@ -158,7 +158,7 @@ export function lagSpiller(motor, valg = {}) {
     s.beveger = false;
     ønsket.set(0, 0, 0);
     if (kanBevege && s.låst) {
-      const fart = s.flyr ? F.sprint * 1.6 : s.iVann ? F.svøm : s.kne ? F.kne : s.sprint && taster.KeyW ? F.sprint : F.gå;
+      const fart = s.flyr ? F.sprint * (s.sprint && taster.KeyW ? 5 : 1.6) : s.iVann ? F.svøm : s.kne ? F.kne : s.sprint && taster.KeyW ? F.sprint : F.gå;
       kamera.getWorldDirection(fremover); fremover.y = 0; fremover.normalize();
       høyre.crossVectors(fremover, kamera.up);
       if (taster.KeyW) ønsket.add(fremover);
@@ -183,12 +183,13 @@ export function lagSpiller(motor, valg = {}) {
     const { y: bakkeY, støtte } = bakke();
     if (s.flyr) {
       const opp = kanBevege && s.låst ? (taster.Space ? 1 : 0) - (taster.ShiftLeft || taster.ShiftRight ? 1 : 0) : 0;
-      s.fartY = opp * 9;
+      s.fartY = opp * (s.sprint ? 22 : 9);
     } else if (s.iStige && kanBevege && s.låst) {
       s.fartY = taster.KeyW ? F.klatre : taster.ShiftLeft || taster.ShiftRight ? 0 : Math.max(s.fartY - F.tyngde * dt, -2);
     } else if (s.iVann) {
-      s.fartY += (taster.Space && kanBevege ? 6 : -3) * dt;
-      s.fartY = Math.max(-2.5, s.underVann ? Math.min(s.fartY, 3) : s.fartY);
+      const dykk = kanBevege && (taster.ShiftLeft || taster.ShiftRight); // Shift = dykk ned
+      s.fartY += (taster.Space && kanBevege ? 6 : dykk ? -8 : -3) * dt;
+      s.fartY = Math.max(dykk ? -4 : -2.5, s.underVann ? Math.min(s.fartY, 3) : s.fartY);
     } else s.fartY -= F.tyngde * dt;
     pos.y += s.fartY * dt;
     const takY = tak();

@@ -15,3 +15,4 @@ export const VÅPEN = [
 
 export const BLINK_RADIUS = 0.6; // meter
 export const ZOOM_FOV = 18; // sniperkikkert
+export const ROLIG_SEK = 1; // sekunder uten svai rett etter at du har siktet inn

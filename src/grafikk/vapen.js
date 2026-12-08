@@ -6,7 +6,11 @@ import * as THREE from 'three';
 export function lagVapen(kamera, valg = {}) {
   const grep = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.9 });
   let g = lagVåpenModell(valg, grep);
-  kamera.add(g);
+  // Våpenet henger i et ledd i øyet, så det kan svaie rundt øyet: siktet følger da nøyaktig et punkt på skjermen
+  const ledd = new THREE.Group();
+  ledd.rotation.order = 'YXZ';
+  kamera.add(ledd);
+  ledd.add(g);
 
   const kniv = new THREE.Group();
   const blad = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.28), new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.9, roughness: 0.25 }));
@@ -20,14 +24,19 @@ export function lagVapen(kamera, valg = {}) {
   return {
     get aktiv() { return aktiv; },
     settAktiv(a) { aktiv = a; },
-    byttModell(nyeValg) { kamera.remove(g); g = lagVåpenModell(nyeValg, grep); plass = nyeValg.plass || [0.28, -0.25, -0.45]; basisY = g.rotation.y; kamera.add(g); },
+    byttModell(nyeValg) { ledd.remove(g); g = lagVåpenModell(nyeValg, grep); plass = nyeValg.plass || [0.28, -0.25, -0.45]; basisY = g.rotation.y; ledd.add(g); },
+    // Svai: drei våpenet så siktet peker på skjermpunktet (x, y) i −1…1 (samme koordinater som Raycaster.setFromCamera)
+    svai(x = 0, y = 0) {
+      const ty = Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2));
+      ledd.rotation.set(Math.atan(y * ty), -Math.atan(x * ty * kamera.aspect), 0);
+    },
     sikt(på) { sikteMål = på ? 1 : 0; },
     get siktet() { return sikte > 0.8; },
     skyt(kraft = 1) { rekyl = 1; styrke = kraft; blinkTid = 0.05; },
     lad(på) { lading = på ? 1 : 0; }, // senker våpenet mens det lades
     stikk() { stikkTid = 0.35; },
     vis(på) { synlig = på; },
-    fjern() { kamera.remove(g); kamera.remove(kniv); },
+    fjern() { kamera.remove(ledd); kamera.remove(kniv); },
     oppdater(dt, t, beveger) {
       rekyl = Math.max(0, rekyl - dt * 8);
       blinkTid -= dt;
