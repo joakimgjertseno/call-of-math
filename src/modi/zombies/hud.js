@@ -16,7 +16,7 @@ export function lagHud(rot, { test = false } = {}) {
     <div class="cs-topp"><div class="cs-bolge"></div><div class="cs-klokke"></div><div class="cs-igjen"></div></div>
     <div class="cs-feed"></div>
     <div class="cs-hp"><span class="kors">+</span><b class="hp-tall">100</b><div class="cs-hpbar"><div></div></div></div>
-    <div class="cs-fordeler"></div>
+    <div class="cs-fordeler"></div><div class="cs-oppdrag"></div>
     <div class="cs-slots"></div>
     <div class="cs-ammo"><div class="cs-vnavn"></div><div><b class="mag">0</b><span class="res">/ 0</span></div></div>
     <div class="cs-kjop skjult"></div>
@@ -57,7 +57,7 @@ export function lagHud(rot, { test = false } = {}) {
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
 
     // Kalles hver frame
-    oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli, venn, kiste, iKrypt }) {
+    oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli, venn, kiste, iKrypt, oppdrag }) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
       if (sistPenger !== s.penger) { $('.cs-penger').textContent = test ? '$ ∞  GOD MODE' : `$${s.penger}`; sistPenger = s.penger; }
       $('.cs-bolge').textContent = `BØLGE ${s.bølge}`;
@@ -78,6 +78,7 @@ export function lagHud(rot, { test = false } = {}) {
       } else { $('.cs-vnavn').textContent = s.slot === 'skjold' ? 'Skjold' : 'Kniv'; $('.mag').textContent = '–'; $('.res').textContent = ''; }
       $('.cs-slots').innerHTML = slots.map((x) => `<div class="${x.aktiv ? 'aktiv' : ''}${x.tom ? ' tom' : ''}"><i>${x.tast}</i>${x.navn}</div>`).join('');
       $('.cs-fordeler').innerHTML = s.fordeler.map((f) => `<span>${f}</span>`).join('');
+      $('.cs-oppdrag').textContent = oppdrag || '';
       // Sikte: mellomrommet vokser med spredningen
       const gap = 4 + spredning * 9;
       el.style.setProperty('--gap', `${gap}px`);
@@ -118,6 +119,7 @@ function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn, kiste) {
     ctx.fillRect(x0, z0, SONE * k, SONE * k);
     ctx.strokeStyle = kart.åpne.has(id) ? 'rgba(160,200,140,0.35)' : 'rgba(255,90,80,0.5)';
     ctx.strokeRect(x0, z0, SONE * k, SONE * k);
+    if (id === s.oppdrag?.sone && !s.oppdrag.ferdig) { ctx.strokeStyle = '#b066ff'; ctx.lineWidth = 3; ctx.strokeRect(x0 + 2, z0 + 2, SONE * k - 4, SONE * k - 4); ctx.lineWidth = 1; }
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.strokeRect(tx(-HALV), tz(-HALV), HALV * 2 * k, HALV * 2 * k);
   // Vann

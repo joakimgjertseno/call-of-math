@@ -14,6 +14,9 @@ import { lagModell, PLASS } from '../zombies/modeller.js';
 import { VÅPEN } from '../zombies/vapen.js';
 import { STIGE } from '../gungame/regler.js';
 
+// Våpenet til blinken på hvert nivå: GunGame-rekkefølgen uten bazooka (pistol, MP, hagle, M16, AK, LMG, sniper)
+const BLINKVÅPEN = STIGE.filter((id) => id !== 'bazooka' && id !== 'kniv');
+
 // Parkour på tid i en lys klosseverden, uten fiender. Bare kniven i hånda.
 // Hvert nivå åpnes med ett skudd på blinken ved startplattformen: treff = ingen straff, bom = +15 s (åpnes likevel).
 // Hvert nivå har sin egen blink, så i GOD MODE kan du fly rett til et hvilket som helst nivå og låse det opp.
@@ -109,7 +112,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
     hud.nivå(i, n);
     if (!n.startPort.åpen) { // ett skudd på blinken åpner porten
       s.skudd = 1;
-      const id = STIGE[i % STIGE.length]; // samme våpen og rekkefølge som i GunGame: nivå 1 pistol, 2 MP …
+      const id = BLINKVÅPEN[i % BLINKVÅPEN.length];
       spiller.giVåpen({ lag: () => lagModell(VÅPEN[id].modell), plass: PLASS[id] });
       hud.melding(`NIVÅ ${i + 1} · ${n.navn.toUpperCase()}`, `Skyt på blinken med ${VÅPEN[id].navn} for å åpne porten (bom = +15 s)`);
     }

@@ -24,6 +24,7 @@ export function lagSpiller(motor, valg = {}) {
     kanFly = false, // GOD MODE: dobbeltrykk Mellomrom = fly av/på (Mellomrom opp, Shift ned), 2×W = superfart
   } = valg;
   const F = { ...STANDARD, ...valg.fysikk };
+  const sprintBase = F.sprint;
   // Aktive lister denne framen (byttes ut hver frame hvis omgivelser er gitt)
   let hindringer = valg.hindringer || [], vann = valg.vann || [], stiger = [];
 
@@ -218,8 +219,9 @@ export function lagSpiller(motor, valg = {}) {
     nærKastet,
     gi(fordel) {
       if (fordel === 'dobbelthopp') s.dobbelthopp = true;
-      if (fordel === 'sprint') F.sprint *= 1.5; // Zombies: fordelen «Rask sprint»
+      if (fordel === 'sprint') F.sprint = sprintBase * 1.5; // Zombies: fordelen «Rask sprint»
     },
+    ta(fordel) { if (fordel === 'sprint') F.sprint = sprintBase; }, // Zombies: mistet fordelen
     giVåpen(nyeValg) {
       if (nyeValg) vapen.byttModell(nyeValg);
       if (kastet) { scene.remove(kastet.mesh); kastet = null; }

@@ -5,7 +5,7 @@ import { lagPause } from '../../spill/pause.js';
 import { lagGnister } from '../../grafikk/effekter.js';
 import { lagreProfil } from '../../profil/profil.js';
 import { lagDøgn } from '../zombies/dognrytme.js';
-import { VÅPEN, VEKT } from '../zombies/vapen.js';
+import { VÅPEN, VEKT, sprengSkade } from '../zombies/vapen.js';
 import { lagModell, PLASS } from '../zombies/modeller.js';
 import { lagMedspiller } from '../zombies/medspiller.js';
 import { byggArena, ARENA } from './arena.js';
@@ -201,15 +201,16 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     if (!v.auto) s.holder = false;
     if (s.mag <= 0) lad();
   }
-  // Bazooka: skade i en radius rundt treffpunktet (ikke på den som skyter, og ikke en gang til på den som ble truffet direkte)
+  // Bazooka: skade i en radius rundt treffpunktet, også på den som skyter (ikke en gang til på den som ble truffet direkte).
+  // Skytteren tar skaden sist, så de andre rekker å bli truffet først.
   const sentrum = new THREE.Vector3();
   function eksplosjon(punkt, skytter, v, direkte) {
     for (let k = 0; k < 6; k++) gnister.utløs(punkt, k % 2 ? 0xff8a30 : 0xffd060);
-    const { radius, skade } = v.eksplosjon;
-    for (const d of deltakere) {
-      if (d === skytter || d === direkte || d.død) continue;
-      const a = punkt.distanceTo(sentrum.set(d.pos.x, d.pos.y + 0.9, d.pos.z));
-      if (a < radius) skad(d, skade * (1 - a / radius), false, skytter, false);
+    for (const d of [...deltakere.filter((q) => q !== skytter), skytter]) {
+      if (d === direkte || d.død) continue;
+      const y = THREE.MathUtils.clamp(punkt.y, d.pos.y, d.pos.y + 1.8); // nærmeste punkt på kroppen
+      const skade = sprengSkade(v.eksplosjon, punkt.distanceTo(sentrum.set(d.pos.x, y, d.pos.z)));
+      if (skade > 0) skad(d, skade, false, skytter, false);
     }
   }
 
@@ -247,7 +248,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
   // ---------- Skade, drap og nivåer (bare verten bestemmer) ----------
   function skad(mål, mengde, hode, skytter, kniv) {
     if (s.over || mål.død || skytter.død) return;
-    if (skytter === meg) hud.treff(hode);
+    if (skytter === meg && mål !== meg) hud.treff(hode);
     if (gjest) { if (skytter === meg) nett.send('treff', { id: mål.id, skade: mengde, hode, kniv }); return; }
     mål.sistSkadet = t; mål.sistSkadetAv = skytter.id;
     if (mål === meg) hud.skadet();
@@ -264,18 +265,20 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
   function drep(offer, drapsmann, kniv, hode) {
     if (offer.død || s.over) return;
     offer.død = true; offer.hp = 0; offer.dødsfall++; offer.respawnTil = t + RESPAWN_SEK; offer.stikk = 0;
-    drapsmann.drap++;
+    const selv = offer === drapsmann; // sprengte seg selv: ingen opprykk
+    if (!selv) drapsmann.drap++;
     const våpen = kniv ? 'Kniv' : våpenNavn(STIGE[drapsmann.nivå]);
-    const r = etterDrap(drapsmann.nivå, offer.nivå, kniv);
+    const r = selv ? { drapsmann: drapsmann.nivå, offer: offer.nivå, vinner: false } : etterDrap(drapsmann.nivå, offer.nivå, kniv);
     drapsmann.nivå = r.drapsmann; offer.nivå = r.offer;
     const tekst = `${drapsmann.navn} <span>[${våpen}]</span> ${offer.navn}${hode ? ' <b>✸</b>' : ''}${kniv && !r.vinner ? ' <i>−3</i>' : ''}`;
     feed(tekst, drapsmann === meg || offer === meg);
-    if (drapsmann === meg) xp(XP_DRAP);
-    if (offer === meg) dø(`Drept av ${drapsmann.navn} (${våpen})${kniv ? ' – 3 våpen tilbake' : ''}`);
+    if (drapsmann === meg && !selv) xp(XP_DRAP);
+    const dødTekst = selv ? `Du sprengte deg selv (${våpen})` : `Drept av ${drapsmann.navn} (${våpen})${kniv ? ' – 3 våpen tilbake' : ''}`;
+    if (offer === meg) dø(dødTekst);
     if (vert && nett) {
       nett.send('feed', tekst);
-      if (offer.id === 'g') nett.send('død', `Drept av ${drapsmann.navn} (${våpen})${kniv ? ' – 3 våpen tilbake' : ''}`);
-      if (drapsmann.id === 'g') nett.send('drap', 1);
+      if (offer.id === 'g') nett.send('død', dødTekst);
+      if (drapsmann.id === 'g' && !selv) nett.send('drap', 1);
     }
     if (r.vinner) slutt(drapsmann);
   }

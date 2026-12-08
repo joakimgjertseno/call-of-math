@@ -491,19 +491,44 @@ export function byggKart(scene) {
   }
 
   // ---------- Sperringer mellom sonene ----------
+  // Gjerdet står for alltid. Midt i det er en port som glir opp når sonen kjøpes.
+  // Gjerdet består av deler langs aksen u (−SONE/2 … SONE/2); Bowie-kniven kan kutte hull (2 m) i gjerder mellom åpne soner.
+  const PORT = 6, HULL = 2;
   const åpne = new Set(['0,0']);
   const sperringer = [];
   const gjerdeMat = mat('bambus', 12, 1, 0xb8a070);
+  const portMat = new THREE.MeshStandardMaterial({ map: tekstur('planker'), color: 0x8a6a48, roughness: 0.8 });
+  const jernMat = new THREE.MeshStandardMaterial({ color: 0x3a3a36, roughness: 0.5, metalness: 0.6 });
+  // En bit av gjerdet fra u = fra til u = til
+  function lagDel(sp, fra, til, materiale = gjerdeMat) {
+    const l = til - fra, m = (fra + til) / 2;
+    const w = sp.loddrett ? 0.4 : l, d = sp.loddrett ? l : 0.4;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 2.6, d), materiale);
+    mesh.position.set(sp.loddrett ? 0 : m, 1.3, sp.loddrett ? m : 0); mesh.castShadow = true;
+    sp.gruppe.add(mesh); treffbare.push(mesh);
+    const hindring = { x: sp.x + (sp.loddrett ? 0 : m), z: sp.z + (sp.loddrett ? m : 0), hx: w / 2, hz: d / 2, bunn: 0, topp: 50 };
+    hindringer.push(hindring);
+    return { fra, til, mesh, hindring };
+  }
+  function fjernDel(sp, del) {
+    sp.gruppe.remove(del.mesh); del.mesh.geometry.dispose();
+    treffbare.splice(treffbare.indexOf(del.mesh), 1);
+    hindringer.splice(hindringer.indexOf(del.hindring), 1);
+  }
   for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const [di, dj] of [[1, 0], [0, 1]]) {
     const a = `${i},${j}`, b = `${i + di},${j + dj}`;
     if (!SONER[b]) continue;
     const loddrett = di === 1; // gjerdet står langs z
     const x = loddrett ? i * SONE + SONE / 2 : i * SONE, z = loddrett ? j * SONE : j * SONE + SONE / 2;
-    const w = loddrett ? 0.4 : SONE, d = loddrett ? SONE : 0.4;
     const gruppe = new THREE.Group();
-    const vegg = new THREE.Mesh(new THREE.BoxGeometry(w, 2.6, d), gjerdeMat);
-    vegg.position.y = 1.3; vegg.castShadow = true;
-    gruppe.add(vegg);
+    gruppe.position.set(x, 0, z);
+    const sp = { a, b, x, z, loddrett, gruppe, deler: [], port: null, åpen: false };
+    sp.deler.push(lagDel(sp, -SONE / 2, -PORT / 2), lagDel(sp, PORT / 2, SONE / 2));
+    sp.port = lagDel(sp, -PORT / 2, PORT / 2, portMat);
+    for (const k of [-1, 1]) { // jernbeslag på porten
+      const b_ = new THREE.Mesh(new THREE.BoxGeometry(loddrett ? 0.46 : PORT, 0.18, loddrett ? PORT : 0.46), jernMat);
+      b_.position.y = k * 0.8; sp.port.mesh.add(b_);
+    }
     const piggtråd = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, SONE, 6, 1, true).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x777777, wireframe: true }));
     if (loddrett) piggtråd.rotation.y = Math.PI / 2;
     piggtråd.position.y = 2.75;
@@ -515,13 +540,12 @@ export function byggKart(scene) {
       sk.rotation.y = loddrett ? side * Math.PI / 2 : side < 0 ? Math.PI : 0;
       gruppe.add(sk); skilter.push(sk);
     }
-    gruppe.position.set(x, 0, z);
     scene.add(gruppe);
-    treffbare.push(vegg);
-    const hindring = { x, z, hx: w / 2, hz: d / 2, bunn: 0, topp: 50 };
-    hindringer.push(hindring);
-    sperringer.push({ a, b, x, z, loddrett, gruppe, vegg, hindring, skilter });
+    sp.skilter = skilter;
+    sperringer.push(sp);
   }
+  const uPå = (sp, x, z) => (sp.loddrett ? z - sp.z : x - sp.x); // posisjon langs gjerdet
+  const tvers = (sp, x, z) => (sp.loddrett ? x - sp.x : z - sp.z); // avstand ut fra gjerdet
 
   // Ingenting står her (r = avstand som må være fri), og det er innenfor kartet
   function fritt(x, z, r = 0.6) {
@@ -544,26 +568,75 @@ export function byggKart(scene) {
     skilt,
     åpne,
     // Sperringen spilleren står ved (og hvilken sone den åpner), eller null
+    sperringer,
+    // Porten spilleren står ved (og hvilken sone den åpner), eller null
     sperringVed(p) {
       for (const s of sperringer) {
-        if (!s.gruppe.parent) continue;
+        if (s.åpen) continue;
         const låst = åpne.has(s.a) ? (åpne.has(s.b) ? null : s.b) : åpne.has(s.b) ? s.a : null;
-        if (!låst) continue;
-        const nær = s.loddrett ? Math.abs(p.x - s.x) < 3 && Math.abs(p.z - s.z) < SONE / 2 : Math.abs(p.z - s.z) < 3 && Math.abs(p.x - s.x) < SONE / 2;
-        if (nær) return { sperring: s, sone: låst };
+        if (låst && Math.abs(tvers(s, p.x, p.z)) < 3 && Math.abs(uPå(s, p.x, p.z)) < PORT) return { sperring: s, sone: låst };
       }
       return null;
     },
     åpneSone(id, nestePris) {
       åpne.add(id);
       for (const s of sperringer) {
-        if (s.gruppe.parent && åpne.has(s.a) && åpne.has(s.b)) {
-          scene.remove(s.gruppe);
-          hindringer.splice(hindringer.indexOf(s.hindring), 1);
-          treffbare.splice(treffbare.indexOf(s.vegg), 1);
-        }
+        if (s.åpen || !åpne.has(s.a) || !åpne.has(s.b)) continue;
+        s.åpen = true; s.portStart = null; // porten glir opp (kart.oppdater)
+        treffbare.splice(treffbare.indexOf(s.port.mesh), 1);
+        hindringer.splice(hindringer.indexOf(s.port.hindring), 1);
+        s.skilter.forEach((sk) => (sk.visible = false));
       }
       oppdaterSkilt(nestePris);
+    },
+    // Gjerdebit mellom to åpne soner i punktet (x, z) – der Bowie-kniven kan kutte. Ikke porten.
+    gjerdeVed(x, z) {
+      for (const s of sperringer) {
+        if (!s.åpen || Math.abs(tvers(s, x, z)) > 0.6) continue;
+        const u = uPå(s, x, z);
+        if (s.deler.some((d) => u > d.fra && u < d.til)) return { nr: sperringer.indexOf(s), u: +u.toFixed(2) };
+      }
+      return null;
+    },
+    // Hvor en zombie i (x, z) må gå for å komme til (tx, tz) i en annen sone: midt i nærmeste åpning
+    // (porten eller et hull) i første gjerde på korteste vei mellom sonene. null = samme sone eller ingen vei.
+    veiPunkt(x, z, tx, tz) {
+      const fra = soneVed(x, z), til = soneVed(tx, tz);
+      if (fra === til || !SONER[fra] || !SONER[til]) return null;
+      const forrige = new Map([[fra, null]]), kø = [fra]; // sone → { sone, s } den ble nådd fra
+      while (kø.length && !forrige.has(til)) {
+        const id = kø.shift();
+        for (const s of sperringer) {
+          const neste = s.a === id ? s.b : s.b === id ? s.a : null;
+          if (neste && s.åpen && !forrige.has(neste)) { forrige.set(neste, { sone: id, s }); kø.push(neste); }
+        }
+      }
+      if (!forrige.has(til)) return null;
+      let steg = forrige.get(til);
+      while (steg.sone !== fra) steg = forrige.get(steg.sone);
+      // Åpningene i gjerdet er mellomrommene mellom delene
+      const sp = steg.s, deler = [...sp.deler].sort((p, q) => p.fra - q.fra);
+      const zu = uPå(sp, x, z), zt = tvers(sp, x, z), side = Math.sign(zt) || 1;
+      let best = null;
+      for (let k = 0; k < deler.length - 1; k++) {
+        const fraU = deler[k].til, tilU = deler[k + 1].fra, u = (fraU + tilU) / 2;
+        const d = Math.hypot(u - zu, zt);
+        if (!best || d < best.d) best = { d, u, inne: zu > fraU + 0.3 && zu < tilU - 0.3 };
+      }
+      if (!best) return null;
+      // Først rett foran åpningen, så gjennom den og 1,5 m inn på den andre siden
+      const ut = best.inne && Math.abs(zt) < 2 ? -side * 1.5 : side * 1.5;
+      return sp.loddrett ? { x: sp.x + ut, z: sp.z + best.u } : { x: sp.x + best.u, z: sp.z + ut };
+    },
+    // Kutt et hull på 2 m rundt u (blir stående resten av runden)
+    kutt(nr, u) {
+      const s = sperringer[nr], del = s?.deler.find((d) => u > d.fra && u < d.til);
+      if (!del) return false;
+      fjernDel(s, del);
+      s.deler.splice(s.deler.indexOf(del), 1);
+      if (u - HULL / 2 - del.fra > 0.2) s.deler.push(lagDel(s, del.fra, u - HULL / 2));
+      if (del.til - (u + HULL / 2) > 0.2) s.deler.push(lagDel(s, u + HULL / 2, del.til));
+      return true;
     },
     oppdaterSkilt,
     // Hvor mye vannet bremser deg (1 = ingenting)
@@ -574,7 +647,15 @@ export function byggKart(scene) {
     // Ledig punkt på bakken (ikke inni noe), innenfor en åpen sone
     ledigPunkt(x, z) { return åpne.has(soneVed(x, z)) && fritt(x, z); },
     fritt,
-    oppdater(t) { animer.forEach((f) => f(t)); vind.tid.value = t; vannMat.map.offset.set(t * 0.012, t * 0.005); },
+    oppdater(t) {
+      animer.forEach((f) => f(t));
+      for (const s of sperringer) if (s.åpen && s.portStart !== undefined) { // porten glir opp på 1,5 s
+        s.portStart ??= t;
+        const k = Math.min(1, (t - s.portStart) / 1.5);
+        s.port.mesh.position.y = 1.3 + k * 2.9;
+        if (k >= 1) s.portStart = undefined;
+      }
+      vind.tid.value = t; vannMat.map.offset.set(t * 0.012, t * 0.005); },
   };
 }
 function helipadTekstur() {

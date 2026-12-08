@@ -9,7 +9,7 @@ export const VÅPEN = [
   { navn: 'Hagle', modell: 'hagle', avstand: 12, fart: 0.75, utslag: 2.0, sving: 0.003 },
   { navn: 'M16', modell: 'm16', avstand: 16, fart: 0.9, utslag: 2.5, sving: 0.004 },
   { navn: 'LMG', modell: 'lmg', avstand: 20, fart: 1.05, utslag: 3.0, sving: 0.005 },
-  { navn: 'Bazooka', modell: 'bazooka', avstand: 24, fart: 1.2, utslag: 3.5, sving: 0.006 },
+  { navn: 'AK', modell: 'ak', avstand: 24, fart: 1.2, utslag: 3.5, sving: 0.006 },
   { navn: 'Armbrøst', modell: 'armbrost', avstand: 28, fart: 1.35, utslag: 4.0, sving: 0.007 },
   { navn: 'Sniper', modell: 'sniper', avstand: 32, fart: 1.5, utslag: 4.5, sving: 0.008, kikkert: true },
 ];

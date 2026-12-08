@@ -54,6 +54,25 @@ export function byggKrypt(scene, kart) {
     f.position.copy(l.position); scene.add(f);
   }
 
+  // Forsterkningsmaskinen (der bossen sto) og slipesteinen for kniven. Ligger under gulvet til de løftes opp.
+  const lilla = new THREE.MeshStandardMaterial({ color: 0x2a1040, emissive: 0x9a40ff, emissiveIntensity: 1.2 });
+  const maskin = new THREE.Group();
+  const kropp = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 1.2), new THREE.MeshStandardMaterial({ color: 0x24222a, roughness: 0.4, metalness: 0.7 }));
+  kropp.position.y = 1.1; kropp.castShadow = true;
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 0.05), lilla);
+  panel.position.set(0, 1.4, 0.62);
+  const slipe = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 16).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x777066, roughness: 0.9 }));
+  slipe.position.set(2.6, 0.9, 0);
+  const fot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.6), lilla);
+  fot.position.set(2.6, 0.35, 0);
+  const glød = new THREE.PointLight(0xa050ff, 10, 8);
+  glød.position.set(0, 2.6, 0.8);
+  maskin.add(kropp, panel, slipe, fot, glød);
+  maskin.position.set(cx, -2.6, cz - L + 8);
+  maskin.visible = false;
+  scene.add(maskin);
+  const maskinHindring = { x: cx + 1.1, z: cz - L + 8, hx: 2, hz: 0.6, bunn: 0, topp: 2.2 };
+
   const v = (x, z, y = 0) => new THREE.Vector3(cx + x, y, cz + z);
   const api = {
     ned: v(0, L - 5), // der du kommer ned
@@ -65,6 +84,12 @@ export function byggKrypt(scene, kart) {
     erI: (p) => Math.abs(p.x - cx) < B + 2 && Math.abs(p.z - cz) < L + 2,
     // Små zombier kryper ut av hjørnene
     spawnPunkt() { const [x, z] = [[-B + 2, -L + 2], [B - 2, -L + 2], [-B + 2, 2], [B - 2, 2]][Math.floor(Math.random() * 4)]; return v(x, z); },
+    maskin: v(0, -L + 9.4), // stå foran panelet
+    slipestein: v(2.6, -L + 9.4),
+    get maskinOppe() { return maskin.visible; },
+    // Maskinen kommer opp av gulvet (oppdater flytter den)
+    løftMaskin() { if (maskin.visible) return; maskin.visible = true; kart.hindringer.push(maskinHindring); },
+    oppdater(dt) { if (maskin.visible && maskin.position.y < 0) maskin.position.y = Math.min(0, maskin.position.y + dt * 1.2); slipe.rotation.x += dt * 6; },
     låst: false,
     sperr(på) {
       this.låst = på;

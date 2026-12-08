@@ -114,6 +114,7 @@ export function oppdaterBot(b, dt, verden) {
   if (!v) return;
   if (ai.ladesTil) { if (t >= ai.ladesTil) { ai.ladesTil = 0; ai.mag = v.mag; } return; }
   if (!mål || t < ai.reagerTil || bestD > (REKKEVIDDE[id] || 30)) return;
+  if (v.eksplosjon && bestD < v.eksplosjon.radius + 0.5) return; // ikke spreng deg selv
   if (Math.abs(vinkelDiff(ønsketYaw, b.yaw)) > 0.12) return; // ikke ferdig snudd
   if (t < ai.pauseTil || t < ai.nesteSkudd) return;
   if (!ai.salveTil) ai.salveTil = t + nivå.salve * (v.auto ? 1 : 0.2) * (0.7 + Math.random() * 0.6);
