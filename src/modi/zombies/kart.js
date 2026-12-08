@@ -239,21 +239,25 @@ export function byggKart(scene) {
     reserver(x, z, 5);
   }
 
-  // Vakttårn med stige. Zombiene går til stigen når du står oppe.
-  function tårn(x, z, kvart = 0) {
+  // Vakttårn med stige (H = høyden på plattformen). Zombiene går til stigen og klatrer opp når du står der.
+  // Snipertårnet er høyere og har sandsekker rundt kanten.
+  function tårn(x, z, kvart = 0, H = 4, sniper = false) {
     const S = sted(x, z, kvart), P = mat('planker', 2, 1);
-    for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) S.boks(a, 0, b, 0.25, 4, 0.25, P);
-    const plattform = S.boks(0, 3.8, 0, 3.3, 0.2, 3.3, P, { adkomst: [0, 2.3] });
-    S.boks(0, 4, -1.6, 3.3, 1, 0.1, P); S.boks(-1.6, 4, 0, 0.1, 1, 3.3, P); S.boks(1.6, 4, 0, 0.1, 1, 3.3, P);
-    S.boks(-1.15, 4, 1.6, 1.0, 1, 0.1, P); S.boks(1.15, 4, 1.6, 1.0, 1, 0.1, P);
-    S.boks(0, 0, 1.6, 2.6, 3.8, 0.1, P); // vegg bak stigen
+    for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) S.boks(a, 0, b, 0.25, H, 0.25, P);
+    if (H > 4) for (const b of [-1.4, 1.4]) S.boks(0, H / 2, b, 2.8, 0.12, 0.12, P, { kollisjon: false, roter: 0 }); // tverrstag
+    const plattform = S.boks(0, H - 0.2, 0, 3.3, 0.2, 3.3, P);
+    const kant = sniper ? mat('sandsekk', 2, 1) : P, kh = sniper ? 1.1 : 1, kt = sniper ? 0.4 : 0.1;
+    S.boks(0, H, -1.65 + kt / 2, 3.3, kh, kt, kant); S.boks(-1.65 + kt / 2, H, 0, kt, kh, 3.3, kant); S.boks(1.65 - kt / 2, H, 0, kt, kh, 3.3, kant);
+    S.boks(-1.15, H, 1.6, 1.0, kh, 0.1, kant); S.boks(1.15, H, 1.6, 1.0, kh, 0.1, kant);
+    S.boks(0, 0, 1.6, 2.6, H - 0.2, 0.1, P); // vegg bak stigen
+    for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) S.boks(a, H, b, 0.12, 2.1, 0.12, P, { kollisjon: false });
     const tak = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.4, 4), mat('halm', 2, 1));
-    tak.position.set(x, 6.3, z); tak.rotation.y = Math.PI / 4; tak.castShadow = true; scene.add(tak);
+    tak.position.set(x, H + 2.8, z); tak.rotation.y = Math.PI / 4; tak.castShadow = true; scene.add(tak);
     // Stigen (klatres med W)
     const [sx, sz] = S.p(0, 1.85);
-    for (let y = 0.3; y < 4; y += 0.4) S.boks(0, y, 1.85, 0.8, 0.05, 0.05, P, { kollisjon: false });
-    S.boks(-0.4, 0, 1.85, 0.06, 4.1, 0.06, P, { kollisjon: false }); S.boks(0.4, 0, 1.85, 0.06, 4.1, 0.06, P, { kollisjon: false });
-    stiger.push({ x: sx, z: sz, hx: 0.45, hz: 0.45, bunn: 0, topp: 4.05 });
+    for (let y = 0.3; y < H; y += 0.4) S.boks(0, y, 1.85, 0.8, 0.05, 0.05, P, { kollisjon: false });
+    S.boks(-0.4, 0, 1.85, 0.06, H + 0.1, 0.06, P, { kollisjon: false }); S.boks(0.4, 0, 1.85, 0.06, H + 0.1, 0.06, P, { kollisjon: false });
+    stiger.push({ x: sx, z: sz, hx: 0.45, hz: 0.45, bunn: 0, topp: H + 0.05 });
     plattform.adkomst = { x: sx, z: sz };
     reserver(x, z, 4);
   }
@@ -338,6 +342,7 @@ export function byggKart(scene) {
     telt(18, 18, 0);
     telt(22, -20, 1);
     jeep(-22, -18, 1, 0.3);
+    tårn(-24, 8, 1, 6.5, true); // snipertårn
   }
   // Landsbyen
   {
@@ -363,6 +368,7 @@ export function byggKart(scene) {
       sted(cx - 4, cz - 31 + i * 18, 0).boks(0, 0, 0, 54, 0.3, 2.4, mat('gjørme', 12, 1));
     }
     hytte(cx + 24, cz + 24, 3, 'm16');
+    tårn(cx + 25, cz - 26, 3, 6.5, true); // snipertårn over rismarkene
   }
   // Elva med bru (vann senker farten mye)
   {
@@ -447,12 +453,12 @@ export function byggKart(scene) {
   lagRis(planter);
 
   function lagTrær(liste) {
-    const stamme = new THREE.CylinderGeometry(0.18, 0.3, 8, 6).translate(0, 4, 0);
-    const krone = new THREE.IcosahedronGeometry(2.6, 0).scale(1, 0.6, 1).translate(0, 8.2, 0);
-    const blad = new THREE.ConeGeometry(3.2, 1.2, 7, 1, true).translate(0, 7.6, 0);
+    const stamme = new THREE.CylinderGeometry(0.18, 0.3, 8, 12).translate(0, 4, 0);
+    const krone = new THREE.IcosahedronGeometry(2.6, 2).scale(1, 0.6, 1).translate(0, 8.2, 0);
+    const blad = new THREE.ConeGeometry(3.2, 1.2, 16, 1, true).translate(0, 7.6, 0);
     const sm = new THREE.InstancedMesh(stamme, new THREE.MeshStandardMaterial({ color: 0x6b5a40, roughness: 1 }), liste.length);
-    const km = new THREE.InstancedMesh(krone, new THREE.MeshStandardMaterial({ color: 0x2f5a22, roughness: 1, flatShading: true }), liste.length);
-    const bm = new THREE.InstancedMesh(blad, new THREE.MeshStandardMaterial({ color: 0x3d6e2a, roughness: 1, side: THREE.DoubleSide, flatShading: true }), liste.length);
+    const km = new THREE.InstancedMesh(krone, new THREE.MeshStandardMaterial({ color: 0x2f5a22, roughness: 1 }), liste.length);
+    const bm = new THREE.InstancedMesh(blad, new THREE.MeshStandardMaterial({ color: 0x3d6e2a, roughness: 1, side: THREE.DoubleSide }), liste.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     liste.forEach(([x, z, s], i) => {
       q.setFromEuler(e.set(mellom(-0.08, 0.08), tilf() * 6.3, mellom(-0.08, 0.08)));
@@ -463,7 +469,7 @@ export function byggKart(scene) {
     treffbare.push(sm);
   }
   function lagBusker(liste) {
-    const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.9, 0).scale(1.3, 0.8, 1.3), new THREE.MeshStandardMaterial({ color: 0x35571f, roughness: 1, flatShading: true }), liste.length);
+    const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.9, 2).scale(1.3, 0.8, 1.3), new THREE.MeshStandardMaterial({ color: 0x35571f, roughness: 1 }), liste.length);
     const m = new THREE.Matrix4();
     liste.forEach(([x, z, s], i) => { m.makeScale(s, s, s).setPosition(x, 0.3 * s, z); im.setMatrixAt(i, m); });
     im.castShadow = true; scene.add(im);

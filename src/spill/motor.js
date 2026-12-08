@@ -19,7 +19,9 @@ export function lagMotor(rot, { eksponering = 1.35, glød = [0.6, 0.5, 0.85], fo
   const kamera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.05, 250);
   scene.add(kamera);
 
-  const composer = new EffectComposer(renderer);
+  // Kantutjevning (MSAA) må ligge på composerens render target – renderer-ens antialias virker ikke med etterbehandling
+  const mål = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, mål);
   composer.addPass(new RenderPass(scene, kamera));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), ...glød));
   composer.addPass(new OutputPass());

@@ -15,7 +15,7 @@ import { lagHelikopter } from './helikopter.js';
 // Zombies i Vietnam. Du starter med pistol og kniv og tjener penger på drap.
 // Penger brukes på våpen som henger på veggene, ammo, UAV/helikopter (radio og nødbluss) og nye soner.
 // Bølgene er uendelige. Hver 10. bølge kommer en boss som gir ekstra penger og en fordel.
-const PENGER_DRAP = 10, PENGER_HODE = 5;
+const PENGER_DRAP = 20, PENGER_HODESKUDD = 40; // hodeskudd-drap gir 40 totalt
 const AMMO_PRIS = 250, UAV_PRIS = 100, HELI_PRIS = 500, UAV_TID = 30, HELI_TID = 30;
 const XP_DRAP = 10, XP_BØLGE = 25;
 const MAKS_LEVENDE = 24;
@@ -248,7 +248,7 @@ function start(rot, { profil, vedSlutt }) {
     s.xp += XP_DRAP; profil.xp += XP_DRAP;
     const våpen = aktivId() ? VÅPEN[aktivId()].navn : 'Kniv';
     if (z.userData.boss) bossDrept(z);
-    else { gi(PENGER_DRAP + (hode ? PENGER_HODE : 0)); hud.drap(`${våpen} ▸ Zombie`, hode); }
+    else { gi(hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${våpen} ▸ Zombie`, hode); }
   }
   function bossDrept(z) {
     const nr = z.userData.bossNr;

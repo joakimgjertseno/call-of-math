@@ -5,6 +5,7 @@ const cache = {};
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 function støy(ctx, s, mengde, alfa) {
+  mengde *= (s / 256) ** 2; // samme tetthet uansett oppløsning
   for (let i = 0; i < mengde; i++) {
     const v = Math.floor(rnd(0, 255));
     ctx.fillStyle = `rgba(${v},${v},${v},${alfa})`;
@@ -80,7 +81,7 @@ const tegnere = {
   gress(ctx, s) {
     ctx.fillStyle = '#4d6b2a'; ctx.fillRect(0, 0, s, s);
     flekker(ctx, s, 20, 'rgba(90,120,40,0.35)'); flekker(ctx, s, 14, 'rgba(60,45,20,0.3)');
-    for (let i = 0; i < 2600; i++) { ctx.strokeStyle = `rgba(${rnd(40, 120)},${rnd(90, 150)},${rnd(20, 50)},0.6)`; ctx.lineWidth = 1; const x = rnd(0, s), y = rnd(0, s); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rnd(-2, 2), y - rnd(3, 7)); ctx.stroke(); }
+    for (let i = 0; i < 2600 * (s / 256) ** 2; i++) { ctx.strokeStyle = `rgba(${rnd(40, 120)},${rnd(90, 150)},${rnd(20, 50)},0.6)`; ctx.lineWidth = 1; const x = rnd(0, s), y = rnd(0, s); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rnd(-2, 2), y - rnd(3, 7)); ctx.stroke(); }
   },
   gjørme(ctx, s) {
     ctx.fillStyle = '#5a4630'; ctx.fillRect(0, 0, s, s);
@@ -88,7 +89,7 @@ const tegnere = {
   },
   halm(ctx, s) {
     ctx.fillStyle = '#8a7444'; ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 1800; i++) { ctx.strokeStyle = `rgba(${rnd(90, 190)},${rnd(80, 150)},${rnd(30, 70)},0.7)`; ctx.lineWidth = rnd(0.5, 2); const x = rnd(0, s), y = rnd(0, s); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rnd(-3, 3), y + rnd(10, 30)); ctx.stroke(); }
+    for (let i = 0; i < 1800 * (s / 256) ** 2; i++) { ctx.strokeStyle = `rgba(${rnd(90, 190)},${rnd(80, 150)},${rnd(30, 70)},0.7)`; ctx.lineWidth = rnd(0.5, 2); const x = rnd(0, s), y = rnd(0, s); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rnd(-3, 3), y + rnd(10, 30)); ctx.stroke(); }
     for (let y = 0; y < s; y += 32) { ctx.fillStyle = 'rgba(30,20,5,0.35)'; ctx.fillRect(0, y, s, 4); }
   },
   bambus(ctx, s) {
@@ -140,14 +141,14 @@ export function tekstur(navn, gjentaX = 1, gjentaY = gjentaX) {
   let base = cache[navn];
   if (!base) {
     const c = document.createElement('canvas');
-    c.width = c.height = 256;
-    tegnere[navn](c.getContext('2d'), 256);
+    c.width = c.height = 512; // høyere oppløsning = skarpere på nært hold
+    tegnere[navn](c.getContext('2d'), 512);
     base = cache[navn] = c;
   }
   const t = new THREE.CanvasTexture(base);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(gjentaX, gjentaY);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   return (cache[nøkkel] = t);
 }
