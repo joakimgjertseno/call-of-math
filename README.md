@@ -1,4 +1,4 @@
-# Call of Math
+# Duty of Call
 
 Førstepersons zombie-spill i nettleseren for å øve til BØK108 Matematisk metode for økonomer.
 Riktige svar gir ammo. Laget med Three.js og Vite.
