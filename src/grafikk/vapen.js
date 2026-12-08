@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 // Våpen og kniv som henger i kameraet. aktiv = 'våpen' | 'kniv' | 'ingen'.
-// valg: { lengde, farge, stripe, kikkert } gir ulike våpen (pistol → sniper).
+// valg: { lengde, farge, stripe, kikkert } gir enkle våpen (pistol → sniper),
+// eller valg.lag = () => Group (egen modell med userData { blink, munning }) og valg.plass = [x, y, z].
 export function lagVapen(kamera, valg = {}) {
   const grep = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.9 });
   let g = lagVåpenModell(valg, grep);
@@ -13,12 +14,14 @@ export function lagVapen(kamera, valg = {}) {
   kniv.add(blad, new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.12), grep));
   kamera.add(kniv);
 
-  let aktiv = 'våpen', rekyl = 0, blinkTid = 0, stikkTid = 0, synlig = true;
+  let aktiv = 'våpen', rekyl = 0, blinkTid = 0, stikkTid = 0, synlig = true, lading = 0, styrke = 1;
+  let plass = valg.plass || [0.28, -0.25, -0.45];
   return {
     get aktiv() { return aktiv; },
     settAktiv(a) { aktiv = a; },
-    byttModell(nyeValg) { kamera.remove(g); g = lagVåpenModell(nyeValg, grep); kamera.add(g); },
-    skyt() { rekyl = 1; blinkTid = 0.05; },
+    byttModell(nyeValg) { kamera.remove(g); g = lagVåpenModell(nyeValg, grep); plass = nyeValg.plass || [0.28, -0.25, -0.45]; kamera.add(g); },
+    skyt(kraft = 1) { rekyl = 1; styrke = kraft; blinkTid = 0.05; },
+    lad(på) { lading = på ? 1 : 0; }, // senker våpenet mens det lades
     stikk() { stikkTid = 0.35; },
     vis(på) { synlig = på; },
     fjern() { kamera.remove(g); kamera.remove(kniv); },
@@ -34,8 +37,9 @@ export function lagVapen(kamera, valg = {}) {
       const knivVises = synlig && (aktiv === 'kniv' || stikkTid > 0);
       g.visible = synlig && aktiv === 'våpen' && stikkTid <= 0;
       kniv.visible = knivVises;
-      g.position.set(0.28 + sving, -0.25 + Math.abs(sving) * 0.6, -0.45 + rekyl * 0.08);
-      g.rotation.x = rekyl * 0.15;
+      const ned = lading ? 0.12 : 0;
+      g.position.set(plass[0] + sving, plass[1] + Math.abs(sving) * 0.6 - ned, plass[2] + rekyl * 0.08 * styrke);
+      g.rotation.x = rekyl * 0.15 * styrke - ned * 3;
       const ut = stikkTid > 0 ? Math.sin((1 - stikkTid / 0.35) * Math.PI) : 0;
       kniv.position.set(0.22 - ut * 0.14 + sving, -0.24 + ut * 0.06 + Math.abs(sving) * 0.6, -0.38 - ut * 0.35);
       kniv.rotation.set(-0.2, 0.35 - ut * 0.35, -0.5);
@@ -43,7 +47,8 @@ export function lagVapen(kamera, valg = {}) {
   };
 }
 
-function lagVåpenModell({ lengde = 1, farge = 0x2c2f35, stripe = 0x33ffcc, kikkert = false } = {}, grep) {
+function lagVåpenModell({ lengde = 1, farge = 0x2c2f35, stripe = 0x33ffcc, kikkert = false, lag = null } = {}, grep) {
+  if (lag) return lag();
   const g = new THREE.Group();
   const metall = new THREE.MeshStandardMaterial({ color: farge, roughness: 0.4, metalness: 0.7 });
   const lys = new THREE.MeshStandardMaterial({ color: 0x1a8a70, emissive: stripe, emissiveIntensity: 0.5 });

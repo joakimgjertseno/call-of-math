@@ -20,6 +20,7 @@ export function lagSpiller(motor, valg = {}) {
   const {
     start = new THREE.Vector3(0, 0, 0), grenser = null,
     harVåpen = true, våpenValg = {}, kanKaste = true, omgivelser = null,
+    egneVåpentaster = false, // true: modusen styrer 1/2/3 selv (Zombies har primær, pistol og kniv)
   } = valg;
   const F = { ...STANDARD, ...valg.fysikk };
   // Aktive lister denne framen (byttes ut hver frame hvis omgivelser er gitt)
@@ -32,6 +33,7 @@ export function lagSpiller(motor, valg = {}) {
     fartY: 0, påBakken: true, sprint: false, kne: false, iVann: false, underVann: false,
     harVåpen, dobbelthopp: false, hoppIgjen: 0, støtte: null, sistW: 0, beveger: false, låst: false,
     fart: new THREE.Vector3(), glir: false, iStige: false, // fart = vannrett fart (treghet på is)
+    fartFaktor: 1, // f.eks. vann i rismarker eller tunge våpen
   };
   vapen.settAktiv(harVåpen ? 'våpen' : 'kniv');
   const taster = {};
@@ -81,8 +83,8 @@ export function lagSpiller(motor, valg = {}) {
       s.sistW = nå;
     }
     if (e.code === 'Space') hopp();
-    if (e.code === 'Digit1' && s.harVåpen) vapen.settAktiv('våpen');
-    if (e.code === 'Digit2') vapen.settAktiv('kniv');
+    if (!egneVåpentaster && e.code === 'Digit1' && s.harVåpen) vapen.settAktiv('våpen');
+    if (!egneVåpentaster && e.code === 'Digit2') vapen.settAktiv('kniv');
     if (e.code === 'KeyQ' && kanKaste) kast();
   });
   motor.lytt(window, 'keyup', (e) => {
@@ -157,7 +159,7 @@ export function lagSpiller(motor, valg = {}) {
       if (taster.KeyS) ønsket.sub(fremover);
       if (taster.KeyD) ønsket.add(høyre);
       if (taster.KeyA) ønsket.sub(høyre);
-      if (ønsket.lengthSq() > 0) { ønsket.normalize().multiplyScalar(fart); s.beveger = true; }
+      if (ønsket.lengthSq() > 0) { ønsket.normalize().multiplyScalar(fart * s.fartFaktor); s.beveger = true; }
     }
     // Is: treg akselerasjon og litt høyere toppfart. Farten beholdes i lufta etter et hopp fra isen.
     const påIs = s.påBakken && s.støtte?.is;

@@ -76,6 +76,62 @@ const tegnere = {
     ctx.fillText('AMMO', s / 2, s / 2 + s / 12);
     ctx.strokeStyle = '#ffcc33'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, s - 20, s - 20);
   },
+  // ---------- Vietnam-kartet (Zombies) ----------
+  gress(ctx, s) {
+    ctx.fillStyle = '#4d6b2a'; ctx.fillRect(0, 0, s, s);
+    flekker(ctx, s, 20, 'rgba(90,120,40,0.35)'); flekker(ctx, s, 14, 'rgba(60,45,20,0.3)');
+    for (let i = 0; i < 2600; i++) { ctx.strokeStyle = `rgba(${rnd(40, 120)},${rnd(90, 150)},${rnd(20, 50)},0.6)`; ctx.lineWidth = 1; const x = rnd(0, s), y = rnd(0, s); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rnd(-2, 2), y - rnd(3, 7)); ctx.stroke(); }
+  },
+  gjørme(ctx, s) {
+    ctx.fillStyle = '#5a4630'; ctx.fillRect(0, 0, s, s);
+    støy(ctx, s, 7000, 0.08); flekker(ctx, s, 18, 'rgba(40,30,18,0.45)'); flekker(ctx, s, 10, 'rgba(110,90,60,0.25)');
+  },
+  halm(ctx, s) {
+    ctx.fillStyle = '#8a7444'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 1800; i++) { ctx.strokeStyle = `rgba(${rnd(90, 190)},${rnd(80, 150)},${rnd(30, 70)},0.7)`; ctx.lineWidth = rnd(0.5, 2); const x = rnd(0, s), y = rnd(0, s); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rnd(-3, 3), y + rnd(10, 30)); ctx.stroke(); }
+    for (let y = 0; y < s; y += 32) { ctx.fillStyle = 'rgba(30,20,5,0.35)'; ctx.fillRect(0, y, s, 4); }
+  },
+  bambus(ctx, s) {
+    ctx.fillStyle = '#9c8a52'; ctx.fillRect(0, 0, s, s);
+    for (let x = 0; x < s; x += 16) {
+      ctx.fillStyle = `rgb(${rnd(140, 175)},${rnd(125, 150)},${rnd(70, 90)})`; ctx.fillRect(x + 1, 0, 14, s);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, 0, 2, s);
+      for (let y = rnd(0, 30); y < s; y += rnd(40, 70)) { ctx.fillStyle = 'rgba(60,45,20,0.6)'; ctx.fillRect(x + 1, y, 14, 3); }
+    }
+  },
+  planker(ctx, s) {
+    ctx.fillStyle = '#6a5a44'; ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 32) {
+      ctx.fillStyle = `rgba(${rnd(80, 120)},${rnd(65, 95)},${rnd(45, 65)},1)`; ctx.fillRect(0, y, s, 30);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, y + 30, s, 2);
+      for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(30,20,10,0.25)'; ctx.fillRect(rnd(0, s), y + rnd(0, 30), rnd(10, 60), 1); }
+    }
+    flekker(ctx, s, 6, 'rgba(20,20,10,0.35)');
+  },
+  rust(ctx, s) {
+    ctx.fillStyle = '#6e4a2e'; ctx.fillRect(0, 0, s, s);
+    støy(ctx, s, 8000, 0.1); flekker(ctx, s, 16, 'rgba(140,70,25,0.5)'); flekker(ctx, s, 10, 'rgba(60,60,55,0.5)'); flekker(ctx, s, 8, 'rgba(25,15,8,0.45)');
+  },
+  korrugert(ctx, s) {
+    for (let x = 0; x < s; x += 8) { const v = x % 16 ? 95 : 70; ctx.fillStyle = `rgb(${v},${v + 6},${v + 4})`; ctx.fillRect(x, 0, 8, s); }
+    flekker(ctx, s, 14, 'rgba(130,70,25,0.45)'); støy(ctx, s, 4000, 0.07);
+  },
+  oliven(ctx, s) {
+    ctx.fillStyle = '#4f5634'; ctx.fillRect(0, 0, s, s);
+    støy(ctx, s, 6000, 0.07); flekker(ctx, s, 10, 'rgba(30,30,15,0.35)');
+    ctx.fillStyle = '#e8e2d0'; ctx.font = `bold ${s / 7}px sans-serif`; ctx.textAlign = 'center'; ctx.globalAlpha = 0.55;
+    ctx.fillText('A-27', s / 2, s / 2); ctx.globalAlpha = 1;
+  },
+  sandsekk(ctx, s) {
+    ctx.fillStyle = '#8b7d58'; ctx.fillRect(0, 0, s, s);
+    støy(ctx, s, 9000, 0.09);
+    ctx.strokeStyle = 'rgba(60,50,30,0.35)'; for (let i = 0; i < s; i += 4) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, s); ctx.stroke(); }
+    flekker(ctx, s, 8, 'rgba(50,40,25,0.4)');
+  },
+  vann(ctx, s) {
+    ctx.fillStyle = '#4b5a3c'; ctx.fillRect(0, 0, s, s);
+    flekker(ctx, s, 26, 'rgba(120,150,120,0.25)'); flekker(ctx, s, 12, 'rgba(30,40,25,0.4)');
+  },
 };
 
 export function tekstur(navn, gjentaX = 1, gjentaY = gjentaX) {
