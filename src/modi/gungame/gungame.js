@@ -19,7 +19,7 @@ function start(rot, { profil, vedSlutt }) {
   rot.innerHTML = `
     <div class="coop-lobby coop gg-lobby"><div class="meny velg">
       <div class="logo">GUN <span>GAME</span></div>
-      <p class="liten">Pistol → MP → Hagle → M16 → AK → LMG → Sniper → Kniv. Kniv-drap sender offeret 3 våpen tilbake.</p>
+      <p class="liten">Pistol → MP → Hagle → M16 → AK → Bazooka → LMG → Sniper → Armbrøst → Kniv. Kniv-drap sender offeret 3 våpen tilbake.</p>
       <div class="gg-faner"><button class="knapp fane alene">Alene mot bots</button><button class="knapp sekundar fane venn">Mot en venn (romkode)</button></div>
       <div class="gg-valg">
         <label>Bots <b class="v-bots"></b><input type="range" class="bots" min="1" max="10"></label>

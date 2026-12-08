@@ -178,3 +178,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gg tr.meg td { color: var(--aksent); }
 .fordeler span.snart { border-color: var(--gull); color: var(--gull); }
 .fordeler span.utgått { opacity: .45; text-decoration: line-through; }
+.gg .cs-feed { top: 70px; }

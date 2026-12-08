@@ -3,7 +3,7 @@
 // Stigen: drap med våpen = neste våpen. Siste trinn er kniv – drep noen med kniven for å vinne.
 // Kniv (F når som helst): to stikk dreper alltid. Kniv-drap gir ikke opprykk,
 // men offeret går 3 våpen tilbake (ikke lenger enn til pistol).
-export const STIGE = ['pistol', 'mp', 'hagle', 'm16', 'ak', 'lmg', 'sniper', 'kniv'];
+export const STIGE = ['pistol', 'mp', 'hagle', 'm16', 'ak', 'bazooka', 'lmg', 'sniper', 'armbrost', 'kniv'];
 export const KNIVTRINN = STIGE.length - 1;
 export const TILBAKE = 3;
 
@@ -24,7 +24,7 @@ export const BOTNIVÅ = {
 };
 
 // Hvor langt unna bots gidder å skyte med hvert våpen (meter)
-export const REKKEVIDDE = { pistol: 30, mp: 28, hagle: 14, m16: 55, ak: 50, lmg: 50, sniper: 80 };
+export const REKKEVIDDE = { pistol: 30, mp: 28, hagle: 14, m16: 55, ak: 50, bazooka: 40, lmg: 50, sniper: 80, armbrost: 60 };
 
 export const BOTNAVN = ['Viper', 'Ghost', 'Tiger', 'Cobra', 'Falk', 'Ulv', 'Hauk', 'Bjørn', 'Rev', 'Gaupe'];
 

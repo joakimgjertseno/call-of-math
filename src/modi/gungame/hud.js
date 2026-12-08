@@ -7,7 +7,7 @@ import { ARENA } from './arena.js';
 // helse og ammo nede, drapsliste oppe til høyre, poengtavle på Tab og en egen dødsskjerm.
 const RADAR = 180;
 export const våpenNavn = (id) => (id === 'kniv' ? 'Kniv' : VÅPEN[id].navn);
-const kort = { pistol: 'Pistol', mp: 'MP', hagle: 'Hagle', m16: 'M16', ak: 'AK', lmg: 'LMG', sniper: 'Sniper', kniv: 'Kniv' };
+const kort = { pistol: 'Pistol', mp: 'MP', hagle: 'Hagle', m16: 'M16', ak: 'AK', bazooka: 'Bazooka', lmg: 'LMG', sniper: 'Sniper', armbrost: 'Armbrøst', kniv: 'Kniv' };
 
 export function lagHud(rot) {
   const el = document.createElement('div');
@@ -67,7 +67,7 @@ export function lagHud(rot) {
         $('.cs-vnavn').textContent = våpen.navn;
         $('.mag').textContent = våpen.lader ? '…' : våpen.mag;
         $('.res').textContent = '/ ∞';
-        $('.mag').classList.toggle('tom', våpen.mag <= Math.ceil(våpen.maks * 0.2));
+        $('.mag').classList.toggle('tom', våpen.mag <= Math.floor(våpen.maks * 0.2));
       } else { $('.cs-vnavn').textContent = 'Kniv – siste trinn'; $('.mag').textContent = '–'; $('.res').textContent = ''; }
       el.style.setProperty('--gap', `${4 + spredning * 9}px`);
       if (respawnOm !== null) $('.igjen').textContent = `Tilbake om ${Math.ceil(respawnOm)} …`;

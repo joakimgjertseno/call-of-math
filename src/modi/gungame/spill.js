@@ -178,13 +178,14 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     const spr = spredning(v);
     kamera.localToWorld(munning.set(0.18, -0.16, -0.7));
     const skade = new Map(); // hagla: samle alle haglene per mål
+    let h;
     for (let k = 0; k < (v.hagl || 1); k++) {
       // Gjennom sniperkikkerten går kula nøyaktig der trådkorset er
       const iKikkert = s.kikkert && v.kikkert;
       const r = iKikkert ? 0 : spr * Math.sqrt(Math.random()), θ = Math.random() * Math.PI * 2;
       const ox = iKikkert ? 0 : mx - s.punch.x + Math.cos(θ) * r, oy = iKikkert ? 0 : my - s.punch.y + Math.sin(θ) * r;
       retning.set(Math.tan(ox * grad), Math.tan(oy * grad), -1).normalize().applyQuaternion(kamera.quaternion);
-      const h = skudd(kamera.position, retning, meg);
+      h = skudd(kamera.position, retning, meg);
       if (h.mål) {
         const fall = h.avstand > 40 && !v.kikkert ? 0.8 : 1;
         const før = skade.get(h.mål) || { mengde: 0, hode: false };
@@ -194,11 +195,24 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
       if (k < 3) spor(munning, h.punkt);
     }
     for (const [mål, { mengde, hode }] of skade) skad(mål, mengde, hode, meg, false);
+    if (v.eksplosjon) eksplosjon(h.punkt, meg, v, h.mål);
     s.punch.set(mx * 0.45, my * 0.45);
     vapen.skyt(v.hagl ? 2 : v.kikkert ? 2.5 : 1);
     if (!v.auto) s.holder = false;
     if (s.mag <= 0) lad();
   }
+  // Bazooka: skade i en radius rundt treffpunktet (ikke på den som skyter, og ikke en gang til på den som ble truffet direkte)
+  const sentrum = new THREE.Vector3();
+  function eksplosjon(punkt, skytter, v, direkte) {
+    for (let k = 0; k < 6; k++) gnister.utløs(punkt, k % 2 ? 0xff8a30 : 0xffd060);
+    const { radius, skade } = v.eksplosjon;
+    for (const d of deltakere) {
+      if (d === skytter || d === direkte || d.død) continue;
+      const a = punkt.distanceTo(sentrum.set(d.pos.x, d.pos.y + 0.9, d.pos.z));
+      if (a < radius) skad(d, skade * (1 - a / radius), false, skytter, false);
+    }
+  }
+
   function lad() {
     if (erKniv() || s.ladesTil) return;
     const v = VÅPEN[aktivId()];
@@ -319,6 +333,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
         if (førsteHagl) gnister.utløs(h.punkt, 0x8a1a10);
       }
       if (førsteHagl) spor(b.figur.munning(munning), h.punkt);
+      if (v.eksplosjon) eksplosjon(h.punkt, b, v, h.mål);
     },
     stikk(b, mål) { skad(mål, 0, false, b, true); },
   };

@@ -117,6 +117,29 @@ const MODELLER = {
     if (medHender) hender(b, 0.06, -0.28);
     munning(b, -0.79, 0.02);
   },
+  bazooka(b, medHender) {
+    const { boks, rør } = b;
+    rør(0.06, 1.0, M.oliven, 0, 0.03, -0.2, 16); // røret ligger på skulderen
+    rør(0.068, 0.08, M.svart, 0, 0.03, -0.68, 16); // munning
+    rør(0.068, 0.08, M.svart, 0, 0.03, 0.28, 16); // bakre åpning
+    boks(0.03, 0.1, 0.05, M.svart, 0, -0.07, -0.05, -0.2); // grep
+    boks(0.03, 0.08, 0.04, M.svart, 0, -0.06, -0.3); // fremre grep
+    boks(0.02, 0.05, 0.08, M.svart, -0.07, 0.07, -0.25); // sikte på venstre side
+    if (medHender) hender(b, -0.05, -0.3, -0.06);
+    munning(b, -0.73, 0.03);
+  },
+  armbrost(b, medHender) {
+    const { boks } = b;
+    boks(0.045, 0.05, 0.62, M.tre, 0, 0.0, -0.08); // skaft
+    boks(0.04, 0.08, 0.24, M.tre, 0, -0.03, 0.3, 0.12); // kolbe
+    boks(0.5, 0.025, 0.04, M.svart, 0, 0.01, -0.36); // buen
+    for (const s of [-1, 1]) { const st = boks(0.004, 0.004, 0.27, M.grå, s * 0.12, 0.03, -0.24); st.rotation.y = s * 1.05; } // strengen
+    boks(0.01, 0.01, 0.4, M.grå, 0, 0.035, -0.22); // pila
+    boks(0.02, 0.03, 0.02, M.svart, 0, 0.045, -0.05); // sikte
+    boks(0.03, 0.06, 0.04, M.svart, 0, -0.05, -0.02); // avtrekker
+    if (medHender) hender(b, 0.03, -0.3);
+    munning(b, -0.42, 0.035);
+  },
   lmg(b, medHender) {
     const { boks, rør } = b;
     boks(0.07, 0.1, 0.42, M.svart, 0, 0.0, -0.08);
@@ -144,4 +167,5 @@ export function lagModell(navn, medHender = true) {
 export const PLASS = {
   pistol: [0.17, -0.17, -0.45], mp: [0.2, -0.21, -0.4], hagle: [0.2, -0.21, -0.36], m16: [0.19, -0.2, -0.34],
   ak: [0.19, -0.2, -0.34], sniper: [0.19, -0.2, -0.38], lmg: [0.21, -0.21, -0.34],
+  bazooka: [0.2, -0.2, -0.3], armbrost: [0.19, -0.19, -0.36],
 };
