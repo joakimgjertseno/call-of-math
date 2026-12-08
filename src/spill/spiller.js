@@ -21,6 +21,7 @@ export function lagSpiller(motor, valg = {}) {
     start = new THREE.Vector3(0, 0, 0), grenser = null,
     harVåpen = true, våpenValg = {}, kanKaste = true, omgivelser = null,
     egneVåpentaster = false, // true: modusen styrer 1/2/3 selv (Zombies har primær, pistol og kniv)
+    kanFly = false, // testmodus: dobbeltrykk Mellomrom = fly av/på (Mellomrom opp, Shift ned)
   } = valg;
   const F = { ...STANDARD, ...valg.fysikk };
   // Aktive lister denne framen (byttes ut hver frame hvis omgivelser er gitt)
@@ -34,6 +35,7 @@ export function lagSpiller(motor, valg = {}) {
     harVåpen, dobbelthopp: false, hoppIgjen: 0, støtte: null, sistW: 0, beveger: false, låst: false,
     fart: new THREE.Vector3(), glir: false, iStige: false, // fart = vannrett fart (treghet på is)
     fartFaktor: 1, // f.eks. vann i rismarker eller tunge våpen
+    flyr: false, sistSpace: 0,
   };
   vapen.settAktiv(harVåpen ? 'våpen' : 'kniv');
   const taster = {};
@@ -82,7 +84,11 @@ export function lagSpiller(motor, valg = {}) {
       if (nå - s.sistW < 300) s.sprint = true;
       s.sistW = nå;
     }
-    if (e.code === 'Space') hopp();
+    if (e.code === 'Space') {
+      const nå = performance.now();
+      if (kanFly && nå - s.sistSpace < 300) { s.flyr = !s.flyr; s.fartY = 0; s.sistSpace = 0; }
+      else { s.sistSpace = nå; if (!s.flyr) hopp(); }
+    }
     if (!egneVåpentaster && e.code === 'Digit1' && s.harVåpen) vapen.settAktiv('våpen');
     if (!egneVåpentaster && e.code === 'Digit2') vapen.settAktiv('kniv');
     if (e.code === 'KeyQ' && kanKaste) kast();
@@ -145,14 +151,14 @@ export function lagSpiller(motor, valg = {}) {
     s.underVann = vann.some((v) => overlapper(v, pos, 0) && pos.y + øye() < v.topp - 0.1 && pos.y + øye() > v.bunn);
     s.iStige = stiger.some((h) => overlapper(h, pos, RADIUS) && pos.y < h.topp && pos.y + 1 > h.bunn);
 
-    const vilKne = kanBevege && s.låst && (taster.ShiftLeft || taster.ShiftRight);
+    const vilKne = !s.flyr && kanBevege && s.låst && (taster.ShiftLeft || taster.ShiftRight);
     s.kne = vilKne || (s.kne && !plassÅStå());
 
     // Ønsket vannrett fart fra tastene
     s.beveger = false;
     ønsket.set(0, 0, 0);
     if (kanBevege && s.låst) {
-      const fart = s.iVann ? F.svøm : s.kne ? F.kne : s.sprint && taster.KeyW ? F.sprint : F.gå;
+      const fart = s.flyr ? F.sprint * 1.6 : s.iVann ? F.svøm : s.kne ? F.kne : s.sprint && taster.KeyW ? F.sprint : F.gå;
       kamera.getWorldDirection(fremover); fremover.y = 0; fremover.normalize();
       høyre.crossVectors(fremover, kamera.up);
       if (taster.KeyW) ønsket.add(fremover);
@@ -175,7 +181,10 @@ export function lagSpiller(motor, valg = {}) {
 
     // Tyngdekraft, hopp, svømming og klatring
     const { y: bakkeY, støtte } = bakke();
-    if (s.iStige && kanBevege && s.låst) {
+    if (s.flyr) {
+      const opp = kanBevege && s.låst ? (taster.Space ? 1 : 0) - (taster.ShiftLeft || taster.ShiftRight ? 1 : 0) : 0;
+      s.fartY = opp * 9;
+    } else if (s.iStige && kanBevege && s.låst) {
       s.fartY = taster.KeyW ? F.klatre : taster.ShiftLeft || taster.ShiftRight ? 0 : Math.max(s.fartY - F.tyngde * dt, -2);
     } else if (s.iVann) {
       s.fartY += (taster.Space && kanBevege ? 6 : -3) * dt;

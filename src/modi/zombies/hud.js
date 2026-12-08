@@ -6,7 +6,7 @@ import { SONE, HALV, SONER } from './kart.js';
 const RADAR = 200, RADAR_M = 70; // radaren viser 70 m tvers over
 const HØRBAR = 18; // zombier nærmere enn dette vises alltid på radaren
 
-export function lagHud(rot) {
+export function lagHud(rot, { test = false } = {}) {
   const el = document.createElement('div');
   el.className = 'hud cs';
   el.innerHTML = `
@@ -25,7 +25,7 @@ export function lagHud(rot) {
     <div class="skadeblink"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
       <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · Mus sikt · Klikk skyt · Høyreklikk kikkert (sniper) / kniv · R lad<br>
-      1 hovedvåpen · 2 pistol · 3 kniv · musehjul bytt · F kniv · E kjøp/bruk · P pause</p></div>
+      1 hovedvåpen · 2 pistol · 3 kniv · musehjul bytt · F kniv · E kjøp/bruk · P pause${test ? '<br>TEST: 2× Mellomrom = fly av/på · Mellomrom opp · Shift ned' : ''}</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
   const $ = (q) => el.querySelector(q);
@@ -58,7 +58,7 @@ export function lagHud(rot) {
     // Kalles hver frame
     oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli }) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
-      if (sistPenger !== s.penger) { $('.cs-penger').textContent = `$${s.penger}`; sistPenger = s.penger; }
+      if (sistPenger !== s.penger) { $('.cs-penger').textContent = test ? '$ ∞  TEST' : `$${s.penger}`; sistPenger = s.penger; }
       $('.cs-bolge').textContent = `BØLGE ${s.bølge}`;
       const st = døgn.status();
       const mm = Math.floor(st.igjen / 60), ss = String(Math.floor(st.igjen % 60)).padStart(2, '0');

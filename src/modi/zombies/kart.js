@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { tekstur } from '../../grafikk/teksturer.js';
 import { lagModell } from './modeller.js';
 import { VÅPEN } from './vapen.js';
+import { vind, leggTilSvai, leggTilBølger } from './vind.js';
 
 // Vietnam-kartet: 3 × 3 soner à 70 × 70 m. Du starter på Landingsplassen i midten,
 // og kjøper deg videre ut. Mellom sonene står bambusgjerder som forsvinner når begge sider er åpne.
@@ -138,8 +139,8 @@ export function byggKart(scene) {
   bakke.receiveShadow = true;
   scene.add(bakke);
   treffbare.push(bakke);
-  const flate = (x, z, w, d, materiale, y = 0.02) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), materiale);
+  const flate = (x, z, w, d, materiale, y = 0.02, ruter = 1) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.ceil(w * ruter), Math.ceil(d * ruter)), materiale);
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true;
     scene.add(m); return m;
   };
@@ -150,9 +151,10 @@ export function byggKart(scene) {
   for (let i = -3; i <= 3; i++) reserver(0, i * 30, 3.5), reserver(i * 30, 0, 3.5), reserver(SONE, i * 30, 3.5), reserver(-SONE, i * 30, 3.5), reserver(i * 30, SONE, 3.5), reserver(i * 30, -SONE, 3.5);
 
   // Vann: senker farten (rismarker og elva)
-  const vannMat = new THREE.MeshStandardMaterial({ map: tekstur('vann', 6), color: 0x8fb4c4, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
+  const vannMat = new THREE.MeshStandardMaterial({ map: tekstur('vann', 6), color: 0x8fb4c4, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.85 });
+  leggTilBølger(vannMat);
   function vannflate(x, z, w, d, faktor) {
-    const m = flate(x, z, w, d, vannMat, 0.04);
+    const m = flate(x, z, w, d, vannMat, 0.08, 1.5); // nok ruter til bølger
     vann.push({ x, z, hx: w / 2, hz: d / 2, faktor });
     return m;
   }
@@ -456,9 +458,11 @@ export function byggKart(scene) {
     const stamme = new THREE.CylinderGeometry(0.18, 0.3, 8, 12).translate(0, 4, 0);
     const krone = new THREE.IcosahedronGeometry(2.6, 2).scale(1, 0.6, 1).translate(0, 8.2, 0);
     const blad = new THREE.ConeGeometry(3.2, 1.2, 16, 1, true).translate(0, 7.6, 0);
-    const sm = new THREE.InstancedMesh(stamme, new THREE.MeshStandardMaterial({ color: 0x6b5a40, roughness: 1 }), liste.length);
-    const km = new THREE.InstancedMesh(krone, new THREE.MeshStandardMaterial({ color: 0x2f5a22, roughness: 1 }), liste.length);
-    const bm = new THREE.InstancedMesh(blad, new THREE.MeshStandardMaterial({ color: 0x3d6e2a, roughness: 1, side: THREE.DoubleSide }), liste.length);
+    const [ms, mk, mb] = [new THREE.MeshStandardMaterial({ color: 0x6b5a40, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0x2f5a22, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0x3d6e2a, roughness: 1, side: THREE.DoubleSide })];
+    leggTilSvai(ms, { styrke: 0.35 }); leggTilSvai(mk, { styrke: 0.35 }); leggTilSvai(mb, { styrke: 0.35, flagre: 0.06 }); // samme svai, så krona følger stammen
+    const sm = new THREE.InstancedMesh(stamme, ms, liste.length);
+    const km = new THREE.InstancedMesh(krone, mk, liste.length);
+    const bm = new THREE.InstancedMesh(blad, mb, liste.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     liste.forEach(([x, z, s], i) => {
       q.setFromEuler(e.set(mellom(-0.08, 0.08), tilf() * 6.3, mellom(-0.08, 0.08)));
@@ -469,13 +473,17 @@ export function byggKart(scene) {
     treffbare.push(sm);
   }
   function lagBusker(liste) {
-    const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.9, 2).scale(1.3, 0.8, 1.3), new THREE.MeshStandardMaterial({ color: 0x35571f, roughness: 1 }), liste.length);
+    const bmat = new THREE.MeshStandardMaterial({ color: 0x35571f, roughness: 1 });
+    leggTilSvai(bmat, { styrke: 0.12, ref: 0.8, bunn: -0.3 });
+    const im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.9, 2).scale(1.3, 0.8, 1.3), bmat, liste.length);
     const m = new THREE.Matrix4();
     liste.forEach(([x, z, s], i) => { m.makeScale(s, s, s).setPosition(x, 0.3 * s, z); im.setMatrixAt(i, m); });
     im.castShadow = true; scene.add(im);
   }
   function lagRis(liste) {
-    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.12, 0.7, 4, 1, true).translate(0, 0.35, 0), new THREE.MeshStandardMaterial({ color: 0x7aa83a, roughness: 1, side: THREE.DoubleSide }), liste.length);
+    const rmat = new THREE.MeshStandardMaterial({ color: 0x7aa83a, roughness: 1, side: THREE.DoubleSide });
+    leggTilSvai(rmat, { styrke: 0.12, ref: 0.7 });
+    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.12, 0.7, 4, 1, true).translate(0, 0.35, 0), rmat, liste.length);
     const m = new THREE.Matrix4();
     liste.forEach(([x, z], i) => { m.makeRotationY(tilf() * 3).setPosition(x, 0, z); im.setMatrixAt(i, m); });
     scene.add(im);
@@ -561,7 +569,7 @@ export function byggKart(scene) {
       if (Math.abs(x) > HALV - 1 || Math.abs(z) > HALV - 1) return false;
       return !hindringer.some((h) => Math.abs(x - h.x) < h.hx + 0.6 && Math.abs(z - h.z) < h.hz + 0.6 && h.bunn < 1.8);
     },
-    oppdater(t) { animer.forEach((f) => f(t)); vannMat.map.offset.set(t * 0.01, t * 0.004); },
+    oppdater(t) { animer.forEach((f) => f(t)); vind.tid.value = t; vannMat.map.offset.set(t * 0.012, t * 0.005); },
   };
 }
 function helipadTekstur() {

@@ -39,15 +39,17 @@ export const zombiesModus = {
   navn: 'Zombies',
   beskrivelse: 'Vietnam-jungelen. Tjen penger, kjøp våpen på veggene og lås opp kartet.',
   start,
+  harTest: true, // Test-knapp i menyen: uendelig penger og ammo, fly med dobbelthopp
 };
 
-function start(rot, { profil, vedSlutt }) {
+function start(rot, { profil, vedSlutt, test = false }) {
   // ---------- Oppsett ----------
-  const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.35, 0.4, 0.92], fov: 74 });
+  const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.15, 0.3, 1.0], fov: 74 });
   const { scene, kamera } = motor;
   kamera.rotation.order = 'YXZ';
   const kart = byggKart(scene);
-  const døgn = lagDøgn(scene, kamera);
+  const døgn = lagDøgn(scene, kamera, motor.renderer);
+  motor.vedRydd(() => døgn.rydd());
   const gnister = lagGnister(scene);
   const jord = lagGnister(scene);
   const spiller = lagSpiller(motor, {
@@ -55,10 +57,10 @@ function start(rot, { profil, vedSlutt }) {
     omgivelser: () => ({ hindringer: kart.hindringer, vann: [], stiger: kart.stiger }),
     grenser: { minX: -HALV + 0.5, maxX: HALV - 0.5, minZ: -HALV + 0.5, maxZ: HALV - 0.5 },
     våpenValg: { lag: () => lagModell('pistol'), plass: PLASS.pistol },
-    egneVåpentaster: true, kanKaste: false,
+    egneVåpentaster: true, kanKaste: false, kanFly: test,
   });
   const vapen = spiller.vapen;
-  const hud = lagHud(rot);
+  const hud = lagHud(rot, { test });
   const heli = lagHelikopter(scene);
 
   // ---------- Tilstand ----------
@@ -71,6 +73,7 @@ function start(rot, { profil, vedSlutt }) {
     uavTil: 0, heliTil: 0, fordeler: [], ladeFaktor: 1, fartBonus: 1, sone: '0,0', kjøpteSoner: 0, bossNr: 0,
   };
   let t = 0;
+  if (test) s.penger = 999999; // testmodus: kjøp alt (betal() trekker ingenting)
   if (location.search.includes('debug')) {
     window.__com = {
       s, kamera, spiller, kart, døgn, heli, spawn: (boss) => spawn(boss ? BOSSER[0] : null), gi: (p) => gi(p), tid: () => t,
@@ -131,7 +134,7 @@ function start(rot, { profil, vedSlutt }) {
       if (a.reserve > 0) lad(); else hud.melding('TOMT FOR AMMO', 'Kjøp ammo ved en ammostasjon eller på veggen', 1.5);
       return;
     }
-    a.mag--;
+    if (!test) a.mag--; // testmodus: uendelig ammo
     const intervall = 60 / v.rpm;
     s.nesteSkudd = t + intervall;
     if (t - s.sistSkudd > Math.max(0.3, intervall * 1.8)) s.spray = 0; // slapp avtrekkeren: mønsteret starter på nytt
@@ -228,7 +231,10 @@ function start(rot, { profil, vedSlutt }) {
 
   // ---------- Penger, skade og drap ----------
   function gi(beløp) { s.penger += beløp; if (beløp > 0) s.tjent += beløp; hud.penger(beløp); }
+  // XP teller ikke i testmodus
+  function xp(mengde) { s.xp += mengde; if (!test) profil.xp += mengde; }
   function betal(pris) {
+    if (test) return true; // testmodus: alt er gratis
     if (s.penger < pris) { hud.melding('IKKE NOK PENGER', `Du trenger $${pris - s.penger} til`, 1.2); return false; }
     gi(-pris);
     return true;
@@ -245,7 +251,7 @@ function start(rot, { profil, vedSlutt }) {
     s.døende.push(z);
     s.drap++;
     if (hode) s.hodeskudd++;
-    s.xp += XP_DRAP; profil.xp += XP_DRAP;
+    xp(XP_DRAP);
     const våpen = aktivId() ? VÅPEN[aktivId()].navn : 'Kniv';
     if (z.userData.boss) bossDrept(z);
     else { gi(hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${våpen} ▸ Zombie`, hode); }
@@ -267,7 +273,7 @@ function start(rot, { profil, vedSlutt }) {
 
   // ---------- Bølger og spawning ----------
   function nyBølge() {
-    if (s.bølge > 0) { s.xp += XP_BØLGE; profil.xp += XP_BØLGE; }
+    if (s.bølge > 0) xp(XP_BØLGE);
     s.bølge++;
     s.igjenÅSpawne = antallFor(s.bølge);
     s.nesteSpawn = t + 1.5;
@@ -541,8 +547,8 @@ function start(rot, { profil, vedSlutt }) {
     if (s.over) return;
     s.over = true;
     sikt(false);
-    profil.beste = Math.max(profil.beste || 0, s.bølge);
-    lagreProfil(profil);
+    if (!test) profil.beste = Math.max(profil.beste || 0, s.bølge);
+    if (!test) lagreProfil(profil); // testrunder gir ingen rekorder
     spiller.lås_opp();
     hud.pause(false);
     hud.slutt(s, () => { motor.rydd(); vedSlutt(); });

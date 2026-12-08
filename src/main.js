@@ -11,11 +11,11 @@ function hjem() {
   visHjem(meny, startModus);
 }
 
-function startModus(id, profil) {
+function startModus(id, profil, valg = {}) {
   const modus = MODI.find((m) => m.id === id);
   meny.classList.add('skjult');
   spill.classList.remove('skjult');
-  modus.start(spill, { profil, vedSlutt: hjem });
+  modus.start(spill, { profil, vedSlutt: hjem, ...valg });
 }
 
 hjem();

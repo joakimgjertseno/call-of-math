@@ -143,3 +143,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cs-kjop { position: absolute; top: 62%; width: 100%; text-align: center; font-size: 18px; color: #ffd24a; }
 .cs-kjop.dyr { color: var(--rod); } .cs-kjop small { display: block; font-size: 13px; color: var(--dempet); font-weight: 400; }
 .cs .m1 { color: #f0e6c8; }
+.testknapp { font-size: 12px; padding: 0 14px; }

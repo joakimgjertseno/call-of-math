@@ -28,7 +28,7 @@ export function visHjem(rot, startModus) {
       <section class="modi">
         <h2>Spill</h2>
         ${MODI.map((m) => `<div class="modusrad"><button class="modus ${m.kommer ? 'last' : ''}" data-id="${m.id}" ${m.kommer ? 'disabled' : ''}>
-          <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button></div>`).join('')}
+          <b>${m.navn}</b><span>${m.kommer ? 'Kommer snart' : m.beskrivelse}</span></button>${m.harTest ? `<button class="knapp sekundar testknapp" data-id="${m.id}" title="Uendelig penger og ammo, fly med dobbelthopp. Rekorder lagres ikke.">Test</button>` : ''}</div>`).join('')}
         <h2>Lagkamerater</h2>
         <div class="makkere liten">Laster …</div>
       </section>
@@ -58,6 +58,7 @@ export function visHjem(rot, startModus) {
   }));
   rot.querySelector('.bytt').onclick = () => velgSpiller(rot, () => visHjem(rot, startModus));
   rot.querySelectorAll('.modus:not([disabled])').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p)));
+  rot.querySelectorAll('.testknapp').forEach((b) => (b.onclick = () => startModus(b.dataset.id, p, { test: true })));
 }
 
 function velgSpiller(rot, ferdig) {
