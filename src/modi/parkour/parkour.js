@@ -26,9 +26,11 @@ export const parkourModus = {
   navn: 'Parkour',
   beskrivelse: '7 nivåer på tid – hopp, kryp og dykk',
   start,
+  harTest: true,
+  testTekst: 'Fly med dobbelttrykk på Mellomrom.',
 };
 
-function start(rot, { profil, vedSlutt }) {
+function start(rot, { profil, vedSlutt, test = false }) {
   const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.12, 0.2, 0.98], fov: 78 });
   const { scene, kamera } = motor;
   const følgSol = byggOmgivelser(scene);
@@ -66,17 +68,17 @@ function start(rot, { profil, vedSlutt }) {
   verden.byggMesh();
 
   const spiller = lagSpiller(motor, {
-    omgivelser: verden.omgivelser, fysikk: FYSIKK, start: nivåer[0].spawn, harVåpen: false, ingenGulv: true,
+    omgivelser: verden.omgivelser, fysikk: FYSIKK, start: nivåer[0].spawn, harVåpen: false, ingenGulv: true, kanFly: test,
   });
   kamera.rotation.set(0, 0, 0);
   const blink = lagBlink(scene);
   const bakkeVåpen = lagBakkeVåpen();
   scene.add(bakkeVåpen);
-  const hud = lagHud(rot);
+  const hud = lagHud(rot, test);
   const klokke = lagStoppeklokke();
 
   const s = {
-    nivå: 0, over: false, t: 0, død: 0, bonus: 0,
+    nivå: 0, over: false, t: 0, død: 0, bonus: 0, dødPerNivå: NIVÅER.map(() => 0),
     fordeler: new Set(), pust: PUST, bonusSkudd: 0, splitter: [], sisteSplit: 0,
   };
   const pause = lagPause(motor, spiller, {
@@ -102,6 +104,8 @@ function start(rot, { profil, vedSlutt }) {
 
   function dø(årsak) {
     s.død++;
+    s.dødPerNivå[s.nivå]++;
+    hud.død(s.død);
     s.pust = PUST;
     hud.melding('DU DØDE', `${årsak} – tilbake til starten av nivå ${s.nivå + 1}`);
     spiller.teleporter(nivåer[s.nivå].spawn, 0);
@@ -121,7 +125,7 @@ function start(rot, { profil, vedSlutt }) {
       s.splitter[t.nivå] = nå - s.sisteSplit;
       s.sisteSplit = nå;
       b.åpne(n.sluttPort);
-      profil.xp += XP_NIVÅ;
+      if (!test) profil.xp += XP_NIVÅ;
       if (t.nivå === nivåer.length - 1) return ferdig();
       hud.melding('PORTEN ER ÅPEN', 'Bonus: plukk opp våpenet og treff blinken for −30 s (valgfritt)');
     }
@@ -203,9 +207,11 @@ function start(rot, { profil, vedSlutt }) {
     spiller.lås_opp();
     // Formler-modus har bare delt toppliste, ikke egen rekord i profilen
     const før = profil.parkourBeste;
-    if (!før || total < før) profil.parkourBeste = total;
-    lagreProfil(profil);
-    lagreTid('parkour', profil.navn, total, s.splitter).catch(() => {});
+    if (!test) { // testrunder (med flyging) gir ingen rekord
+      if (!før || total < før) profil.parkourBeste = total;
+      lagreProfil(profil);
+      lagreTid('parkour', profil.navn, total, s.splitter).catch(() => {});
+    }
     hud.slutt(total, s, før, nivåer, () => { motor.rydd(); vedSlutt(); });
   }
 
@@ -239,12 +245,12 @@ function byggOmgivelser(scene) {
   return (p) => { sol.position.set(p.x + 20, p.y + 40, p.z + 15); sol.target.position.copy(p); };
 }
 
-function lagHud(rot) {
+function lagHud(rot, test) {
   const el = document.createElement('div');
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
-    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div></div>
+    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div><div class="dodsteller">☠ 0 dødsfall</div>${test ? '<div class="testmerke">TEST · 2× Mellomrom = fly</div>' : ''}</div>
     <div class="gungame nivabar"></div>
     <div class="fordeler"></div>
     <div class="maalere"><div class="maaler pust skjult"><span>Pust</span><div><i></i></div></div></div>
@@ -262,6 +268,7 @@ function lagHud(rot) {
       $('.nivabar').innerHTML = NIVÅER.map((m, j) => `<span class="${j < i ? 'ferdig' : j === i ? 'aktiv' : ''}">${j + 1}</span>`).join('');
     },
     fordeler(set) { $('.fordeler').innerHTML = [...set].map((f) => `<span title="${FORDELER[f].tekst}">${FORDELER[f].ikon} ${FORDELER[f].navn}</span>`).join(''); },
+    død(n) { const d = $('.dodsteller'); d.textContent = `☠ ${n} dødsfall`; d.classList.remove('blink'); void d.offsetWidth; d.classList.add('blink'); },
     tips(tekst) { $('.kassetips').classList.toggle('skjult', !tekst); $('.kassetips').textContent = tekst; },
     melding(a, b) { $('.m1').textContent = a; $('.m2').textContent = b; $('.melding').classList.add('vis'); meldingTil = performance.now() + 2500 + b.length * 25; },
     pause(på) { $('.pause').classList.toggle('skjult', !på); },
@@ -279,8 +286,8 @@ function lagHud(rot) {
       sl.innerHTML = `<h2>${rekord ? 'NY PERSONLIG REKORD!' : 'BANEN FULLFØRT'}</h2>
         <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.død}</b>dødsfall</div><div><b>${s.bonus}</b>bonus (−30 s)</div></div>
         ${før ? `<p>Forrige beste: ${formaterTid(før)}</p>` : ''}
-        <table class="record splitter"><tr><th>Nivå</th><th>Tid</th></tr>
-        ${nivåer.map((n, i) => `<tr><td>${i + 1}. ${n.navn}</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td></tr>`).join('')}</table>
+        <table class="record splitter"><tr><th>Nivå</th><th>Tid</th><th>Dødsfall</th></tr>
+        ${nivåer.map((n, i) => `<tr><td>${i + 1}. ${n.navn}</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td><td>${s.dødPerNivå[i]}</td></tr>`).join('')}</table>
         <button class="knapp tilbake">Tilbake til menyen</button>`;
       sl.querySelector('.tilbake').onclick = ferdig;
     },

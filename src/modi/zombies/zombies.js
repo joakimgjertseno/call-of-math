@@ -39,7 +39,8 @@ export const zombiesModus = {
   navn: 'Zombies',
   beskrivelse: 'Vietnam-jungelen. Tjen penger, kjøp våpen på veggene og lås opp kartet.',
   start,
-  harTest: true, // Test-knapp i menyen: uendelig penger og ammo, fly med dobbelthopp
+  harTest: true, // Test-knapp i menyen
+  testTekst: 'Uendelig penger og ammo, fly med dobbelthopp.',
 };
 
 function start(rot, { profil, vedSlutt, test = false }) {

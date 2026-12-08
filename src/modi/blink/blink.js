@@ -17,9 +17,11 @@ export const blinkModus = {
   navn: 'Blinkskyting',
   beskrivelse: 'Gungame på tid: ett skudd, treff blinken',
   start,
+  harTest: true, // Test-knapp: bom gir nytt skudd med samme våpen
+  testTekst: 'Evig skudd: bom gir nytt forsøk med samme våpen.',
 };
 
-function start(rot, { profil, vedSlutt }) {
+function start(rot, { profil, vedSlutt, test = false }) {
   const motor = lagMotor(rot, { eksponering: 1.3, glød: [0.4, 0.4, 0.95], fov: 70 });
   const { scene, kamera } = motor;
   const bane = byggSkytebane(scene);
@@ -83,6 +85,7 @@ function start(rot, { profil, vedSlutt }) {
       s.bom++;
       setTimeout(() => {
         if (s.over) return;
+        if (test) return nyttForsøk('BOM – PRØV IGJEN'); // testmodus: evig skudd, samme våpen
         s.sisteSplit = klokke.tid();
         s.splitter = [];
         settVåpen(0);
@@ -120,10 +123,12 @@ function start(rot, { profil, vedSlutt }) {
     const total = klokke.tid();
     spiller.lås_opp();
     const før = profil.blinkBeste;
-    if (!før || total < før) profil.blinkBeste = total;
-    profil.xp += XP_FULLFØRT;
-    lagreProfil(profil);
-    lagreTid('blink', profil.navn, total, s.splitter).catch(() => {});
+    if (!test) { // testrunder gir ingen rekord, XP eller topplisteplass
+      if (!før || total < før) profil.blinkBeste = total;
+      profil.xp += XP_FULLFØRT;
+      lagreProfil(profil);
+      lagreTid('blink', profil.navn, total, s.splitter).catch(() => {});
+    }
     hud.slutt(total, s, før, () => { motor.rydd(); vedSlutt(); });
   }
 

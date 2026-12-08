@@ -64,34 +64,39 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Siloene', tips: 'Gå (ikke sprint) mot sprettklossene. Høye vegger: dobbelthopp',
+    navn: 'Siloene', tips: 'Gå (ikke sprint) mot sprettklossene. Høye vegger: dobbelthopp. Mange enkeltklosser',
     fordel: 'dobbelthopp', // veggene er to klosser høye
     bygg(b) {
-      b.hopp(2);
+      b.hopp(3);
       b.høyVegg();
-      b.hopp(2);
+      b.hopp(2, { dx: 1 });
       b.sprett({ opp: 2 });
-      b.hopp(2); b.høyVegg();
+      b.hopp(3, { dy: -1 }); b.høyVegg();
+      b.hopp(2, { dy: 1 }); b.hopp(3);
+      b.neo({ smal: true });
       b.hopp(3, { dy: -2 }); b.hopp(2, { dx: 1 });
       b.sprett({ opp: 3 }); // sprett + dobbelthopp
-      b.hopp(3, { dy: -1 }); b.hopp(2, { dy: 1 });
+      b.hopp(4, { dy: -2 }); b.hopp(1, { dy: 1, dx: -1 });
       b.høyVegg();
-      b.hopp(3, { dy: -2 }); b.hopp(3);
+      b.hopp(2, { dx: 1 }); b.sprett({ opp: 2 });
+      b.hopp(3, { dy: -1 }); b.høyVegg();
+      b.hopp(4, { dy: -2 }); b.hopp(3);
     },
   },
   {
-    navn: 'Isgruva', tips: 'Lange hopp fra isen',
+    navn: 'Isgruva', tips: 'Lange hopp fra isen, smale vegger og magma',
     bygg(b) {
       b.is(4); b.hopp(4, { fraIs: true, type: 'is' });
+      b.is(3); b.hopp(4, { fraIs: true });
       b.hopp(3); b.hopp(2, { dx: 1 }); b.hopp(2, { dy: 1 });
       b.neo({ smal: true });
       b.hopp(3, { dy: -1 });
-      b.magma(3);
-      b.hopp(3);
-      b.stige(3);
-      b.hopp(3, { dy: -1 });
-      b.is(3); b.hopp(4, { fraIs: true, dy: -1 });
-      b.hopp(3); b.kryp(3); b.hopp(3);
+      b.magma(4); b.hopp(3, { type: 'magma' }); b.hopp(3);
+      b.stige(4);
+      b.hopp(4, { dy: -2 });
+      b.neo({ side: -1, smal: true });
+      b.is(3); b.hopp(4, { fraIs: true, dy: -1 }); b.hopp(2, { dy: 1 });
+      b.kryp(3); b.hopp(3); b.hopp(2, { dx: -1 }); b.hopp(3, { dy: -1 }); b.hopp(3);
     },
   },
   {
