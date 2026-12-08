@@ -5,25 +5,21 @@ import { lagPause } from '../../spill/pause.js';
 import { lagStoppeklokke, formaterTid } from '../../spill/stoppeklokke.js';
 import { tekstur } from '../../grafikk/teksturer.js';
 import { lagBlink } from '../../grafikk/blink.js';
-import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
-import { temaNavn } from '../../oppgaver/temaer.js';
-import { registrerSvar, lagreProfil } from '../../profil/profil.js';
-import { lagreTid, tidsModus } from '../../nett/toppliste.js';
-import { modusMerke } from '../../ui/merke.js';
+import { lagreProfil } from '../../profil/profil.js';
+import { lagreTid } from '../../nett/toppliste.js';
 import { VÅPEN, ZOOM_FOV } from './innstillinger.js';
 
-// Gungame + blinkskyting på tid.
-// Vanlig: riktig svar = 1 skudd → treff = spørsmål 2 → neste våpen. Bom = tilbake til pistolen.
-// Test: ingen oppgaver. Treff = neste våpen (med nytt skudd). Bom = tilbake til pistolen.
+// Gungame + blinkskyting på tid: ett skudd per forsøk.
+// Treff = neste våpen. Bom = tilbake til pistolen. Klokka går hele tiden.
+const XP_FULLFØRT = 100;
 export const blinkModus = {
   id: 'blink',
   navn: 'Blinkskyting',
-  beskrivelse: 'Gungame på tid: løs, skyt, treff blinken',
-  harTest: true,
+  beskrivelse: 'Gungame på tid: ett skudd, treff blinken',
   start,
 };
 
-function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) {
+function start(rot, { profil, vedSlutt }) {
   const motor = lagMotor(rot, { eksponering: 1.3, glød: [0.4, 0.4, 0.95], fov: 70 });
   const { scene, kamera } = motor;
   const bane = byggSkytebane(scene);
@@ -33,13 +29,12 @@ function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) 
     våpenValg: VÅPEN[0],
   });
   const blink = lagBlink(scene);
-  const hud = lagHud(rot, test, formler);
-  const panel = lagOppgavepanel(rot);
+  const hud = lagHud(rot);
   const klokke = lagStoppeklokke();
 
-  const s = { nr: 0, kuler: 0, fase: 'oppgave1', feil: 0, bom: 0, over: false, zoom: false, t: 0, splitter: [], sisteSplit: 0 };
+  const s = { nr: 0, kuler: 0, fase: 'skyt', bom: 0, over: false, zoom: false, t: 0, splitter: [], sisteSplit: 0 };
   const pause = lagPause(motor, spiller, {
-    panel, vis: (på) => hud.pause(på), erOver: () => s.over,
+    vis: (på) => hud.pause(på), erOver: () => s.over,
     vedEndring: (på) => (på ? klokke.stopp() : klokke.fortsett()),
   });
 
@@ -51,40 +46,12 @@ function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) 
     hud.våpen(i, v);
   }
 
+  // Brukes ved start, nytt våpen og etter bom: ett nytt skudd
   function nyttForsøk(melding) {
-    // Brukes ved start, nytt våpen og etter bom
     const v = VÅPEN[s.nr];
-    hud.melding(melding || v.navn.toUpperCase(), `${temaNavn(v.tema)} · ${v.avstand} m`);
-    if (test) { s.kuler = 1; s.fase = 'skyt'; return; }
-    s.fase = 'oppgave1';
-    setTimeout(spørsmål, 1000);
-  }
-
-  function spørsmål() {
-    if (s.over) return;
-    const v = VÅPEN[s.nr];
-    const andre = s.fase === 'oppgave2';
-    const oppgave = kilde.neste(v.tema, { niva: v.niva });
-    spiller.lås_opp();
-    panel.vis(oppgave, {
-      utenTid: true,
-      overskrift: `${v.navn} · ${andre ? 'spørsmål 2 av 2' : 'løs for 1 skudd'}`,
-      videreTekst: andre ? 'Neste våpen' : 'Til skytebanen',
-      gratisHint: () => false,
-      vedSvar(riktig, brukteHint) {
-        registrerSvar(profil, oppgave, riktig, brukteHint);
-        lagreProfil(profil);
-        if (!riktig) s.feil++;
-        return { tekst: riktig ? (andre ? `${v.navn} fullført!` : '+1 skudd. Treff blinken!') : 'Prøv en ny oppgave.' };
-      },
-      vedLukk(_, __, riktig) {
-        if (!riktig) return spørsmål();
-        if (andre) return nesteVåpen();
-        s.kuler = 1;
-        s.fase = 'skyt';
-        spiller.lås();
-      },
-    });
+    hud.melding(melding || v.navn.toUpperCase(), `${v.avstand} m`);
+    s.kuler = 1;
+    s.fase = 'skyt';
   }
 
   function nesteVåpen() {
@@ -104,16 +71,14 @@ function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) 
 
   const ray = new THREE.Raycaster();
   function skyt() {
-    if (s.over || panel.åpen || s.fase !== 'skyt' || !spiller.låst || s.kuler <= 0 || spiller.aktiv !== 'våpen') return;
+    if (s.over || s.fase !== 'skyt' || !spiller.låst || s.kuler <= 0 || spiller.aktiv !== 'våpen') return;
     s.kuler = 0;
     s.fase = 'venter';
     spiller.vapen.skyt();
     ray.setFromCamera(sving(), kamera);
     if (blink.treff(ray)) {
-      if (test) { hud.melding('TREFF!', 'Neste våpen'); setTimeout(() => !s.over && nesteVåpen(), 700); return; }
-      hud.melding('TREFF!', 'Svar på spørsmål 2 for å gå videre');
-      s.fase = 'oppgave2';
-      setTimeout(spørsmål, 900);
+      hud.melding('TREFF!', 'Neste våpen');
+      setTimeout(() => !s.over && nesteVåpen(), 700);
     } else {
       s.bom++;
       setTimeout(() => {
@@ -134,7 +99,6 @@ function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) 
     spiller.vapen.vis(!på);
     hud.kikkert(på);
   }
-  motor.lytt(window, 'keydown', (e) => { if (!pause.på && panel.åpen) panel.tast(e); });
   motor.lytt(window, 'mousedown', (e) => {
     if (pause.på) return;
     if (e.button === 0) skyt();
@@ -146,7 +110,7 @@ function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) 
   motor.start((dt) => {
     if (pause.på || s.over) return;
     s.t += dt;
-    spiller.oppdater(dt, s.t, !panel.åpen);
+    spiller.oppdater(dt, s.t);
     blink.oppdater(s.t, VÅPEN[s.nr]);
     hud.oppdater(klokke.tid(), s, sving());
   });
@@ -155,14 +119,12 @@ function start(rot, { profil, kilde, vedSlutt, test = false, formler = false }) 
     s.over = true;
     const total = klokke.tid();
     spiller.lås_opp();
-    // Formler-modus har bare delt toppliste, ikke egen rekord i profilen
-    const før = formler ? null : profil.blinkBeste;
-    if (!test) {
-      if (!formler && (!før || total < før)) profil.blinkBeste = total;
-      lagreProfil(profil);
-      lagreTid(tidsModus('blink', formler), profil.navn, total, s.splitter).catch(() => {});
-    }
-    hud.slutt(total, s, før, test, () => { motor.rydd(); vedSlutt(); });
+    const før = profil.blinkBeste;
+    if (!før || total < før) profil.blinkBeste = total;
+    profil.xp += XP_FULLFØRT;
+    lagreProfil(profil);
+    lagreTid('blink', profil.navn, total, s.splitter).catch(() => {});
+    hud.slutt(total, s, før, () => { motor.rydd(); vedSlutt(); });
   }
 
   settVåpen(0);
@@ -203,13 +165,13 @@ function byggSkytebane(scene) {
   return { hindringer: [{ x: 0, z: -1, hx: (B - 1) / 2, hz: 0.3, bunn: 0, topp: 1.1 }] };
 }
 
-function lagHud(rot, test, formler) {
+function lagHud(rot) {
   const el = document.createElement('div');
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
     <div class="kikkert skjult"></div>
-    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div>${modusMerke(test, formler)}</div>
+    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div></div>
     <div class="gungame"></div>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
     <div class="hud-ammo"><div class="ammo-tall">0</div><div class="ammo-mag">skudd</div></div>
@@ -220,7 +182,7 @@ function lagHud(rot, test, formler) {
   let meldingTil = 0;
   return {
     våpen(i, v) {
-      $('.tema').textContent = `${v.navn} · ${temaNavn(v.tema)} · ${v.avstand} m`;
+      $('.tema').textContent = `${v.navn} · ${v.avstand} m`;
       $('.gungame').innerHTML = VÅPEN.map((w, j) => `<span class="${j < i ? 'ferdig' : j === i ? 'aktiv' : ''}">${w.navn}</span>`).join('');
     },
     melding(a, b) { $('.m1').textContent = a; $('.m2').textContent = b; $('.melding').classList.add('vis'); meldingTil = performance.now() + 1800; },
@@ -233,15 +195,15 @@ function lagHud(rot, test, formler) {
       $('.ammo-tall').textContent = s.kuler;
       $('.sikte').style.transform = `translate(${(sv.x * innerWidth) / 2}px, ${(-sv.y * innerHeight) / 2}px)`;
     },
-    slutt(total, s, før, erTest, ferdig) {
+    slutt(total, s, før, ferdig) {
       const sl = $('.sluttskjerm');
       sl.classList.remove('skjult');
-      const rekord = !erTest && (!før || total < før);
-      sl.innerHTML = `<h2>${erTest ? 'TEST FULLFØRT' : rekord ? 'NY PERSONLIG REKORD!' : 'FULLFØRT'}</h2>
-        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.feil}</b>feil svar</div><div><b>${s.bom}</b>bom</div></div>
-        ${før && !erTest ? `<p>Forrige beste: ${formaterTid(før)}</p>` : ''}
-        <table class="record splitter"><tr><th>Våpen</th><th>Tema</th><th>Tid (siste forsøk)</th></tr>
-        ${VÅPEN.map((v, i) => `<tr><td>${v.navn}</td><td>${temaNavn(v.tema)}</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td></tr>`).join('')}</table>
+      const rekord = !før || total < før;
+      sl.innerHTML = `<h2>${rekord ? 'NY PERSONLIG REKORD!' : 'FULLFØRT'}</h2>
+        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.bom}</b>bom</div><div><b>+${XP_FULLFØRT}</b>XP</div></div>
+        ${før ? `<p>Forrige beste: ${formaterTid(før)}</p>` : ''}
+        <table class="record splitter"><tr><th>Våpen</th><th>Avstand</th><th>Tid (siste forsøk)</th></tr>
+        ${VÅPEN.map((v, i) => `<tr><td>${v.navn}</td><td>${v.avstand} m</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td></tr>`).join('')}</table>
         <button class="knapp tilbake">Tilbake til menyen</button>`;
       sl.querySelector('.tilbake').onclick = ferdig;
     },

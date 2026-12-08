@@ -19,7 +19,8 @@ export const spillerId = (navn) => navn.toLowerCase().replace(/[^a-zæøå0-9_-]
 export async function lagreSpiller(p) {
   const data = {
     navn: p.navn.slice(0, 20), xp: p.xp, prestige: p.prestige || 0, beste: p.beste || 0,
-    blinkBeste: p.blinkBeste || 0, ...(p.parkourBeste ? { parkourBeste: p.parkourBeste } : {}), tema: p.tema, feilbank: p.feilbank.slice(-300), oppdatert: Date.now(),
+    blinkBeste: p.blinkBeste || 0, ...(p.parkourBeste ? { parkourBeste: p.parkourBeste } : {}), oppdatert: Date.now(),
+    tema: {}, feilbank: [], // tomme rester fra mattetiden – de publiserte reglene krever feltene
   };
   await setDoc(doc(db, 'spillere', spillerId(p.navn)), data);
 }
@@ -32,7 +33,7 @@ export async function hentAlleSpillere() {
   return r.docs.map((d) => d.data());
 }
 // Tider for moduser med stoppeklokke. modus = 'blink' | 'parkour'
-const SAMLING = { blink: 'blinktider', parkour: 'parkourtider', 'blink-formler': 'blinkformler', 'parkour-formler': 'parkourformler' };
+const SAMLING = { blink: 'blinktider', parkour: 'parkourtider' };
 export async function leggTilTid(modus, navn, tid, splitter) {
   await addDoc(collection(db, SAMLING[modus]), { navn: navn.slice(0, 20), tid: Math.round(tid), splitter: splitter.map((x) => Math.round(x || 0)), dato: Date.now() });
 }

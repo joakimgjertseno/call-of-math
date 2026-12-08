@@ -16,10 +16,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Tider fra Blinkskyting og Parkour (vanlig og Formler) (7 mellomtider hver). Kan ikke endres eller slettes.
+    // Tider fra Blinkskyting og Parkour (7 mellomtider hver). Kan ikke endres eller slettes.
     match /{samling}/{tidId} {
-      allow read: if samling in ['blinktider', 'parkourtider', 'blinkformler', 'parkourformler'];
-      allow create: if samling in ['blinktider', 'parkourtider', 'blinkformler', 'parkourformler']
+      allow read: if samling in ['blinktider', 'parkourtider'];
+      allow create: if samling in ['blinktider', 'parkourtider']
         && request.resource.data.keys().hasOnly(['navn', 'tid', 'splitter', 'dato'])
         && request.resource.data.navn is string && request.resource.data.navn.size() <= 20
         && request.resource.data.tid is int && request.resource.data.tid > 20000

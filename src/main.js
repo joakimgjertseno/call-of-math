@@ -1,7 +1,6 @@
 import './style.css';
 import { visHjem } from './meny/hjem.js';
 import { MODI } from './modi/register.js';
-import { lagKilde } from './oppgaver/oppgavekilde.js';
 
 const meny = document.getElementById('meny');
 const spill = document.getElementById('spill');
@@ -12,13 +11,11 @@ function hjem() {
   visHjem(meny, startModus);
 }
 
-function startModus(id, profil, valg = {}) {
+function startModus(id, profil) {
   const modus = MODI.find((m) => m.id === id);
   meny.classList.add('skjult');
   spill.classList.remove('skjult');
-  // valg.formler: Formler-modus (gjenkjenn formelen) i stedet for vanlige oppgaver
-  const formler = !!valg.formler;
-  modus.start(spill, { profil, kilde: lagKilde(undefined, { formler }), vedSlutt: hjem, test: !!valg.test, formler });
+  modus.start(spill, { profil, vedSlutt: hjem });
 }
 
 hjem();

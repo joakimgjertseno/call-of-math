@@ -18,9 +18,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .profil .lvl { transform: none; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #11201c; }
 .pnavn { font-weight: 700; font-size: 18px; }
 .prestige { background: var(--gull); color: #000; padding: 1px 6px; font-size: 12px; margin-left: 6px; }
-.xpbar, .klar { width: 240px; height: 8px; background: #1b2422; margin: 5px 0; }
-.klar { width: 100%; height: 14px; }
-.xpbar div, .klar div { height: 100%; background: linear-gradient(90deg, #1fa889, var(--aksent)); }
+.xpbar { width: 240px; height: 8px; background: #1b2422; margin: 5px 0; }
+.xpbar div { height: 100%; background: linear-gradient(90deg, #1fa889, var(--aksent)); }
 .xptekst, .liten { font-size: 12px; color: var(--dempet); }
 .meny main { display: grid; grid-template-columns: 340px 1fr; gap: 36px; margin-top: 26px; }
 .meny h2 { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: var(--aksent); margin: 18px 0 10px; }
@@ -32,10 +31,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .record { width: 100%; border-collapse: collapse; font-size: 14px; }
 .record th { text-align: left; color: var(--dempet); font-weight: 500; font-size: 12px; text-transform: uppercase; padding: 6px; }
 .record td { padding: 8px 6px; border-top: 1px solid #18211f; }
-.record tr.mestret td:first-child { color: var(--aksent); }
-.minibar { width: 120px; height: 6px; background: #1b2422; }
-.minibar div { height: 100%; background: var(--aksent); }
-.minibar.svak div { background: var(--rod); }
 .meny footer { margin-top: 30px; color: var(--dempet); font-size: 12px; }
 .velg { text-align: center; padding-top: 12vh; }
 .spillere { display: flex; gap: 16px; justify-content: center; margin: 20px 0; }
@@ -75,26 +70,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sluttskjerm { justify-content: flex-start; overflow: auto; padding: 50px 20px; }
 .stat-rad { display: flex; gap: 40px; margin-bottom: 10px; }
 .stat-rad div { text-align: center; color: var(--dempet); font-weight: 400; } .stat-rad b { display: block; font-size: 32px; color: var(--tekst); }
-.feilkort { width: min(620px, 92vw); background: #101615; border-left: 3px solid var(--rod); padding: 12px 16px; font-weight: 400; text-shadow: none; }
-.feilkort .kilde { font-size: 11px; color: var(--dempet); } .feilkort .spm { font-weight: 700; margin: 4px 0; }
-.feilkort .svar { color: var(--aksent); } .feilkort .losning { white-space: pre-line; font-size: 13px; color: #b8c2be; margin-top: 4px; }
 
 /* ---------- Oppgavepanel ---------- */
-.oppgavepanel { position: fixed; right: 3vw; top: 50%; transform: translateY(-50%); width: min(560px, 46vw); background: var(--panel); border: 1px solid #22413a; border-top: 3px solid var(--aksent); padding: 18px 20px; backdrop-filter: blur(3px); }
-.op-topp { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--dempet); }
-.op-niva { color: var(--gull); } .op-tid { margin-left: auto; font-size: 22px; font-weight: 800; color: var(--tekst); font-variant-numeric: tabular-nums; }
-.op-tid.varsel { color: var(--rod); }
-.op-spm { font-size: 21px; margin: 12px 0 16px; line-height: 1.35; }
-.op-alt { display: grid; gap: 8px; }
-.alt { text-align: left; background: #141c1a; border: 1px solid #253430; padding: 11px 12px; font-size: 17px; }
-.alt:hover { border-color: var(--aksent); }
-.alt .nr { display: inline-block; width: 24px; color: var(--aksent); font-weight: 800; }
-.alt.riktig { background: #0f3a2e; border-color: var(--aksent); } .alt.galt { background: #3a1210; border-color: var(--rod); } .alt.dempet { opacity: .45; }
-.op-hintknapp { margin-top: 12px; background: none; border: 1px dashed #3a4a45; color: var(--dempet); padding: 8px; width: 100%; }
-.op-hint { margin-top: 12px; color: var(--gull); font-family: ui-monospace, monospace; }
-.op-res { margin-top: 14px; font-weight: 800; letter-spacing: 1px; } .op-res.ok { color: var(--aksent); } .op-res.nei { color: var(--rod); }
-.op-losning { white-space: pre-line; font-family: ui-monospace, monospace; font-size: 14px; background: #0b100f; padding: 10px; margin-top: 8px; color: #c8d2ce; }
-.op-knapper { display: flex; gap: 10px; margin-top: 14px; }
 .kassetips { position: absolute; top: 60%; width: 100%; text-align: center; color: var(--gull); font-size: 18px; }
 .drapbonus { position: absolute; right: 70px; bottom: 80px; color: var(--aksent); font-size: 22px; opacity: 0; }
 .drapbonus.vis { animation: bonus .7s ease-out; }
@@ -113,8 +90,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .makker small { color: var(--dempet); }
 .modusrad { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
 .modusrad .modus { margin-bottom: 0; flex: 1; }
-.testknapp { background: #26302d; border: 1px dashed var(--gull); color: var(--gull); padding: 0 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 12px; }
-.testknapp:hover { background: #3a3420; }
 .testmerke { color: var(--gull); font-size: 12px; margin-top: 4px; letter-spacing: 1px; }
 .topplister { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .topplister h3 { font-size: 12px; color: var(--dempet); margin: 0 0 4px; text-transform: uppercase; letter-spacing: 2px; }
@@ -128,9 +103,3 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .maaler.pust i { background: linear-gradient(90deg, #2b8fd6, #7fd4ff); }
 .nivabar span { min-width: 30px; text-align: center; }
 
-/* Vanlig / Formler-bryter og formelvisning */
-.oppgavetype { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; font-size: 13px; color: var(--dempet, #9aa); }
-.oppgavetype button { background: transparent; color: inherit; border: 1px solid #2c4a43; padding: 5px 14px; cursor: pointer; font: inherit; }
-.oppgavetype button.valgt { background: var(--aksent); color: #071311; border-color: var(--aksent); font-weight: 700; }
-.formelmerke { color: var(--aksent); }
-.op-spm .formel { font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif; font-size: 26px; margin-top: 10px; padding: 10px 12px; background: rgba(255,255,255,0.04); border-left: 3px solid var(--aksent); }

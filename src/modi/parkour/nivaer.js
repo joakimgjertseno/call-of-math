@@ -1,11 +1,11 @@
-// De 7 parkournivåene i klosseverdenen – ett per tema, samme rekkefølge som Blinkskyting.
-// Hvert nivå: startplattform (lett oppgave åpner porten) → banen under → sluttplattform
-// (vanskelig oppgave åpner porten) → bonusområde (valgfritt: våpen + blink = −30 s).
+// De 7 parkournivåene i klosseverdenen, fra lett til vanskelig.
+// Hvert nivå: startplattform (terminal åpner porten) → banen under → sluttplattform
+// (terminal åpner porten) → bonusområde (valgfritt: våpen + blink = −30 s).
 // Lava under hele banen: berører du den, dør du med en gang.
 // Grenser for hopp står i bygger.js (MAKS_HULL); bygger.hopp() advarer hvis noe blir umulig.
 export const NIVÅER = [
   {
-    navn: 'Engen', tips: 'Shift = kryp under lave tak', tema: 'algebra',
+    navn: 'Engen', tips: 'Shift = kryp under lave tak',
     bygg(b) {
       b.hopp(1); b.hopp(1); b.hopp(2);
       b.hopp(1, { dy: 1 }); b.hopp(1, { dy: 1 });
@@ -18,7 +18,7 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Skogen', tips: 'Hold W i stigen. Neo: hopp skrått rundt enden av veggen', tema: 'lineaer',
+    navn: 'Skogen', tips: 'Hold W i stigen. Neo: hopp skrått rundt enden av veggen',
     bygg(b) {
       b.hopp(2, { type: 'planke' }); b.hopp(2, { dx: 1, type: 'planke' });
       b.stige(4);
@@ -32,7 +32,7 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Smelteverket', tips: 'Magma brenner uten flammeresistens – lava dreper alltid', tema: 'derivasjon',
+    navn: 'Smelteverket', tips: 'Magma brenner uten flammeresistens – lava dreper alltid',
     fordel: 'flamme', // magma brenner uten flammeresistens
     bygg(b) {
       b.hopp(2, { type: 'mur' });
@@ -48,7 +48,7 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Kloakken', tips: 'Is: få opp farten og hopp fra kanten. Mellomrom = svøm opp', tema: 'drofting',
+    navn: 'Kloakken', tips: 'Is: få opp farten og hopp fra kanten. Mellomrom = svøm opp',
     fordel: 'gjeller', // tunnelen er for lang til å holde pusten
     bygg(b) {
       b.plattform(2, { bredde: 1, type: 'stein' });
@@ -64,7 +64,7 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Siloene', tips: 'Gå (ikke sprint) mot sprettklossene. Høye vegger: dobbelthopp', tema: 'finans',
+    navn: 'Siloene', tips: 'Gå (ikke sprint) mot sprettklossene. Høye vegger: dobbelthopp',
     fordel: 'dobbelthopp', // veggene er to klosser høye
     bygg(b) {
       b.hopp(2);
@@ -80,7 +80,7 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Isgruva', tips: 'Lange hopp fra isen', tema: 'integrasjon',
+    navn: 'Isgruva', tips: 'Lange hopp fra isen',
     bygg(b) {
       b.is(4); b.hopp(4, { fraIs: true, type: 'is' });
       b.hopp(3); b.hopp(2, { dx: 1 }); b.hopp(2, { dy: 1 });
@@ -95,7 +95,7 @@ export const NIVÅER = [
     },
   },
   {
-    navn: 'Tårnet', tips: 'Alt du har lært – lykke til!', tema: 'lagrange',
+    navn: 'Tårnet', tips: 'Alt du har lært – lykke til!',
     bygg(b) {
       b.hopp(3); b.hopp(1, { dy: 1, dx: 1 }); b.hopp(1, { dy: 1, dx: -1 });
       b.stige(5);

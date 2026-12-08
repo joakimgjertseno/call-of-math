@@ -6,27 +6,25 @@ import { byggKart, kollider, ledigPunkt, SPAWNPUNKTER, KART_STR } from '../../gr
 import { lagZombie, animerZombie, blinkZombie, animerDød } from '../../grafikk/zombie.js';
 import { lagGnister } from '../../grafikk/effekter.js';
 import { tekstur } from '../../grafikk/teksturer.js';
-import { lagOppgavepanel } from '../../ui/oppgavepanel.js';
-import { temaNavn } from '../../oppgaver/temaer.js';
-import { modusMerke } from '../../ui/merke.js';
-import { registrerSvar, lagreProfil } from '../../profil/profil.js';
+import { lagreProfil } from '../../profil/profil.js';
 
-// Bølgerekkefølge. Hver 7. bølge er boss-bølge med alle temaer blandet.
-const BØLGER = ['derivasjon', 'lineaer', 'finans', 'drofting', 'lagrange', 'integrasjon'];
-const MAGASIN = { 1: 8, 2: 12, 3: 18 }; // kuler per riktig svar etter vanskelighet
+// Overlev bølger. Hver 7. bølge er en boss-bølge.
+// Ammo: magasin + reserve, R lader. Ammokasser (E) fyller reserven, +1 skudd per drap.
+// Hodeskudd gir dobbel skade. Drapsrekker uten å bli skadet gir UAV, rakettangrep og jagerfly.
+const MAGASIN = 30, START_RESERVE = 120, KASSE_KULER = 60, LADETID = 1.6;
 const SKADE = 34;
-const STREAKS = { 3: 'uav', 5: 'rakett', 7: 'jagerfly' };
-const KASSE_KULER = 10; // ammokasse på bakken: lett oppgave gir 10 skudd
+const STREAKS = { 5: 'uav', 10: 'rakett', 15: 'jagerfly' };
+const XP_DRAP = 10, XP_BØLGE = 25;
 const KNIV_REKKEVIDDE = 2.0;
 
 export const zombiesModus = {
   id: 'zombies',
   navn: 'Zombies',
-  beskrivelse: 'Overlev bølger. Riktige svar gir ammo.',
+  beskrivelse: 'Overlev bølgene så lenge du kan.',
   start,
 };
 
-function start(rot, { profil, kilde, vedSlutt, formler = false }) {
+function start(rot, { profil, vedSlutt }) {
   // ---------- Oppsett ----------
   const motor = lagMotor(rot, { glød: [0.7, 0.5, 0.8] });
   const { scene, kamera } = motor;
@@ -44,34 +42,29 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
   const vapen = spiller.vapen;
   const kontroll = { lock: spiller.lås, unlock: spiller.lås_opp, get isLocked() { return spiller.låst; } };
 
-  const hud = lagHud(rot, formler);
-  const panel = lagOppgavepanel(rot);
+  const hud = lagHud(rot);
 
   // ---------- Tilstand ----------
   const s = {
-    hp: 100, bølge: 0, drap: 0, riktig: 0, feil: 0, xp: 0, rekke: 0,
-    magasiner: [], // [{kuler, skade}]
+    hp: 100, bølge: 0, drap: 0, hodeskudd: 0, xp: 0, rekke: 0,
+    magasin: MAGASIN, reserve: START_RESERVE, ladesTil: 0,
     zombier: [], igjenÅSpawne: 0, nesteSpawn: 0, pauseTil: 0,
-    uavTil: 0, feilListe: [], døende: [], kasser: [], nesteKasse: 15, over: false, nesteSkudd: 0, nesteStikk: 0, holderAvtrekker: false,
+    uavTil: 0, døende: [], kasser: [], nesteKasse: 15, over: false, nesteSkudd: 0, nesteStikk: 0, holderAvtrekker: false,
   };
   if (location.search.includes('debug')) window.__com = { s, kamera, spiller, spawn: () => spawn() };
   let t = 0;
 
   // ---------- Bølger ----------
   const erBoss = (n) => n % 7 === 0;
-  const bølgeTema = (n) => (erBoss(n) ? null : BØLGER[(n - 1 - Math.floor((n - 1) / 7)) % BØLGER.length]);
-  // Zombienes fart tilpasses hvor lang tid oppgavene i temaet tar (1, 2 eller 4 min)
-  function fartFor(n) {
-    const tid = kilde.snittTid(bølgeTema(n));
-    return (38 / tid) * (1 + 0.06 * (n - 1));
-  }
+  // Zombiene blir litt raskere for hver bølge (spilleren går 4,6 m/s)
+  const fartFor = (n) => Math.min(1.3 + 0.12 * (n - 1), 3.6);
   function nyBølge() {
+    if (s.bølge > 0) { s.xp += XP_BØLGE; profil.xp += XP_BØLGE; }
     s.bølge++;
     s.igjenÅSpawne = Math.min(4 + 2 * s.bølge, 24);
     s.nesteSpawn = t + 1;
     s.fart = fartFor(s.bølge);
-    const tema = bølgeTema(s.bølge);
-    hud.melding(erBoss(s.bølge) ? `BOSS-BØLGE ${s.bølge}` : `BØLGE ${s.bølge}`, tema ? temaNavn(tema) : 'Alle temaer – som en eksamen', 3);
+    hud.melding(erBoss(s.bølge) ? `BOSS-BØLGE ${s.bølge}` : `BØLGE ${s.bølge}`, erBoss(s.bølge) ? 'En kjempe er på vei' : '', 3);
     if (erBoss(s.bølge)) spawn(true);
   }
   function spawn(boss = false) {
@@ -89,9 +82,12 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
     s.zombier = s.zombier.filter((q) => q !== z);
     s.døende.push(z);
     s.drap++;
-    // +1 skudd per drept zombie
-    if (s.magasiner[0]) s.magasiner[0].kuler++;
-    else s.magasiner.push({ kuler: 1, skade: 1 });
+    s.reserve++; // +1 skudd per drept zombie
+    s.xp += XP_DRAP; profil.xp += XP_DRAP;
+    s.rekke++;
+    const st = STREAKS[s.rekke];
+    if (st) streak(st);
+    if (s.rekke >= 15) s.rekke = 0;
     hud.drapBonus();
   }
   function skad(z, mengde) {
@@ -118,39 +114,20 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
     return s.kasser.find((k) => Math.hypot(k.position.x - kamera.position.x, k.position.z - kamera.position.z) < 1.8);
   }
   function åpneKasse(k) {
-    if (s.over || panel.åpen) return;
-    const oppgave = kilde.neste(bølgeTema(s.bølge || 1), { maxNiva: 1 });
-    kontroll.unlock();
-    panel.vis({ ...oppgave, tid: Math.min(oppgave.tid, 60) }, {
-      gratisHint: () => t < s.uavTil,
-      vedSvar(riktig, brukteHint) {
-        scene.remove(k);
-        s.kasser = s.kasser.filter((q) => q !== k);
-        const xp = registrerSvar(profil, oppgave, riktig, brukteHint);
-        lagreProfil(profil);
-        s.xp += xp;
-        if (riktig) {
-          s.riktig++;
-          s.magasiner.push({ kuler: KASSE_KULER, skade: brukteHint ? 1 : 2 });
-          return { tekst: `Ammokasse: +${KASSE_KULER} skudd${brukteHint ? '' : ' · HEADSHOT ×2'} · +${xp} XP` };
-        }
-        s.feil++;
-        s.feilListe.push(oppgave);
-        return { tekst: 'Kassen var tom denne gangen.' };
-      },
-      vedLukk(_, ny) { if (ny) lad(); else if (!s.over) kontroll.lock(); },
-    });
+    if (s.over) return;
+    scene.remove(k);
+    s.kasser = s.kasser.filter((q) => q !== k);
+    s.reserve += KASSE_KULER;
+    hud.melding('AMMOKASSE', `+${KASSE_KULER} skudd`, 1.5);
   }
 
   // ---------- Skyting ----------
   const ray = new THREE.Raycaster();
   function skyt() {
-    if (s.over || panel.åpen || !kontroll.isLocked || spiller.aktiv !== 'våpen') return;
-    if (t < s.nesteSkudd) return;
-    let mag = s.magasiner[0];
-    if (mag && mag.kuler <= 0) { s.magasiner.shift(); mag = s.magasiner[0]; }
-    if (!mag) { hud.melding('TOMT FOR AMMO', 'Trykk R og løs en oppgave for å lade', 1.5); return; }
-    mag.kuler--;
+    if (s.over || !kontroll.isLocked || spiller.aktiv !== 'våpen') return;
+    if (t < s.nesteSkudd || s.ladesTil) return;
+    if (s.magasin <= 0) { if (s.reserve > 0) lad(); else hud.melding('TOMT FOR AMMO', 'Finn en ammokasse eller bruk kniven', 1.5); return; }
+    s.magasin--;
     s.nesteSkudd = t + 0.14;
     vapen.skyt();
     ray.setFromCamera({ x: 0, y: 0 }, kamera);
@@ -158,15 +135,29 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
     if (treff) {
       let o = treff.object;
       while (o.parent && !s.zombier.includes(o)) o = o.parent;
-      if (s.zombier.includes(o)) { skad(o, SKADE * mag.skade); hud.treff(mag.skade > 1); }
+      if (s.zombier.includes(o)) {
+        // Hodeskudd: treffet er i øverste del av zombien
+        const hode = treff.point.y > o.position.y + 1.45 * o.scale.y;
+        if (hode) s.hodeskudd++;
+        skad(o, SKADE * (hode ? 2 : 1));
+        hud.treff(hode);
+      }
       gnister.utløs(treff.point, 0x9cff6a);
     }
-    if (mag.kuler <= 0) s.magasiner.shift();
+    if (s.magasin <= 0 && s.reserve > 0) lad();
+  }
+  function lad() {
+    if (s.over || s.ladesTil || s.magasin >= MAGASIN || s.reserve <= 0) return;
+    s.ladesTil = t + LADETID; // fullføres i løkka (står stille når spillet er pauset)
+  }
+  function ferdigLadet() {
+    const flytt = Math.min(MAGASIN - s.magasin, s.reserve);
+    s.magasin += flytt; s.reserve -= flytt; s.ladesTil = 0;
   }
 
   // ---------- Kniv: 2 stikk i bølge 1, dobbelt så mange for hver bølge ----------
   function stikk() {
-    if (s.over || panel.åpen || !kontroll.isLocked || t < s.nesteStikk) return;
+    if (s.over || !kontroll.isLocked || t < s.nesteStikk) return;
     s.nesteStikk = t + 0.45;
     vapen.stikk();
     const dir = new THREE.Vector3();
@@ -205,7 +196,7 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
   function streak(type) {
     if (type === 'uav') {
       s.uavTil = t + 30;
-      hud.melding('UAV-DRONE', 'Zombiene vises på kartet + gratis hint i 30 s', 2.5);
+      hud.melding('UAV-DRONE', 'Zombiene vises på kartet i 30 s', 2.5);
     } else if (type === 'rakett') {
       // Treff området med flest zombier
       let best = null, flest = -1;
@@ -224,46 +215,11 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
     }
   }
 
-  // ---------- Oppgaver = ammo ----------
-  function lad() {
-    if (s.over || panel.åpen) return;
-    const oppgave = kilde.neste(bølgeTema(s.bølge || 1));
-    kontroll.unlock();
-    panel.vis(oppgave, {
-      gratisHint: () => t < s.uavTil,
-      vedSvar(riktig, brukteHint) {
-        const xp = registrerSvar(profil, oppgave, riktig, brukteHint);
-        lagreProfil(profil);
-        s.xp += xp;
-        if (riktig) {
-          s.riktig++;
-          const headshot = !brukteHint;
-          const kuler = MAGASIN[oppgave.niva] || 10;
-          s.magasiner.push({ kuler, skade: headshot ? 2 : 1 });
-          s.rekke++;
-          const st = STREAKS[s.rekke];
-          if (s.rekke >= 7) s.rekke = 0;
-          return { tekst: `+${kuler} kuler${headshot ? ' · HEADSHOT ×2 skade' : ''} · +${xp} XP`, streak: st };
-        }
-        s.feil++;
-        s.rekke = 0;
-        s.feilListe.push(oppgave);
-        return { tekst: 'Ingen ammo. Les løsningen.' };
-      },
-      vedLukk(st, nyOppgave) {
-        if (st) streak(st);
-        if (nyOppgave) lad();
-        else if (!s.over) kontroll.lock();
-      },
-    });
-  }
-
   // ---------- Input ----------
   // Bevegelse, hopp, sprint, kne og våpenbytte (1/2/Q) håndteres av spiller.js
-  const pause = lagPause(motor, spiller, { panel, vis: (på) => hud.pause(på), erOver: () => s.over });
+  const pause = lagPause(motor, spiller, { vis: (på) => hud.pause(på), erOver: () => s.over });
   motor.lytt(window, 'keydown', (e) => {
     if (pause.på || e.repeat) return;
-    if (panel.åpen) { panel.tast(e); return; }
     if (e.code === 'KeyR') lad();
     if (e.code === 'KeyF' || e.code === 'KeyV') stikk();
     if (e.code === 'KeyE' && !spiller.plukkOpp()) { const k = nærmesteKasse(); if (k) åpneKasse(k); }
@@ -281,9 +237,9 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
   motor.start((dt) => {
     if (pause.på || s.over) return;
     t += dt;
-    // Man står stille mens man løser en oppgave (man «lader»)
-    spiller.oppdater(dt, t, !panel.åpen);
-    if (!panel.åpen && spiller.låst && s.holderAvtrekker && spiller.aktiv === 'våpen') skyt();
+    spiller.oppdater(dt, t);
+    if (s.ladesTil && t >= s.ladesTil) ferdigLadet();
+    if (spiller.låst && s.holderAvtrekker && spiller.aktiv === 'våpen') skyt();
 
     // Ammokasser dukker opp tilfeldig (maks 2 om gangen)
     if (t >= s.nesteKasse) {
@@ -291,7 +247,7 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
       s.nesteKasse = t + 25 + Math.random() * 20;
     }
     s.kasser.forEach((k, i) => { k.rotation.y = t * 1.2 + i; k.children[0].position.y = 0.35 + Math.sin(t * 3 + i) * 0.08; });
-    hud.kasseTips(!panel.åpen && !!nærmesteKasse(), !panel.åpen && spiller.nærKastet());
+    hud.kasseTips(!!nærmesteKasse(), spiller.nærKastet());
 
     // Bølger og spawning
     if (s.bølge === 0) nyBølge();
@@ -301,11 +257,11 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
     }
     if (s.igjenÅSpawne === 0 && s.zombier.length === 0 && !s.pauseTil) {
       s.pauseTil = t + 6;
-      hud.melding(`BØLGE ${s.bølge} RYDDET`, 'Neste bølge kommer straks. Lad nå!', 3);
+      hud.melding(`BØLGE ${s.bølge} RYDDET`, 'Neste bølge kommer straks', 3);
     }
     if (s.pauseTil && t >= s.pauseTil) { s.pauseTil = 0; nyBølge(); }
 
-    // Zombier går mot spilleren – også mens du regner. De når deg ikke hvis du står høyere enn 1,6 m.
+    // Zombier går mot spilleren. De når deg ikke hvis du står høyere enn 1,6 m.
     const sp = spiller.pos;
     for (const z of s.zombier) {
       const dx = sp.x - z.position.x, dz = sp.z - z.position.z;
@@ -319,6 +275,7 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
         kollider(z.position, 0.35 * z.scale.x, kart.hindringer);
       } else {
         s.hp -= (z.userData.boss ? 30 : 12) * dt;
+        s.rekke = 0; // drapsrekken brytes når du blir skadet
         hud.skadet();
       }
       z.rotation.y = Math.atan2(dx, dz);
@@ -337,8 +294,7 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
 
     for (let i = effekter.length - 1; i >= 0; i--) if (effekter[i](t)) effekter.splice(i, 1);
     kart.oppdater(t);
-    hud.oppdater(s, t, kamera, bølgeTema(s.bølge));
-    panel.oppdater(dt);
+    hud.oppdater(s, t, kamera);
   });
   spiller.lås();
 
@@ -346,33 +302,32 @@ function start(rot, { profil, kilde, vedSlutt, formler = false }) {
   function slutt() {
     if (s.over) return;
     s.over = true;
-    if (!formler) profil.beste = Math.max(profil.beste || 0, s.bølge); // rekorden gjelder vanlige oppgaver
+    profil.beste = Math.max(profil.beste || 0, s.bølge);
     lagreProfil(profil);
     spiller.lås_opp();
-    panel.lukk();
     hud.pause(false);
     hud.slutt(s, () => { motor.rydd(); vedSlutt(); });
   }
 }
 
 // ---------- HUD ----------
-function lagHud(rot, formler) {
+function lagHud(rot) {
   const el = document.createElement('div');
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
-    <div class="hud-topp"><div class="bolge"></div><div class="tema"></div>${modusMerke(false, formler)}</div>
+    <div class="hud-topp"><div class="bolge"></div><div class="tema"></div></div>
     <div class="hud-hp"><div class="hp-tekst">HELSE</div><div class="hp-bar"><div class="hp-fyll"></div></div></div>
-    <div class="hud-ammo"><div class="ammo-tall">0</div><div class="ammo-mag"></div><div class="ammo-tips">R = løs oppgave for ammo</div></div>
+    <div class="hud-ammo"><div class="ammo-tall">0</div><div class="ammo-mag"></div><div class="ammo-tips">R = lad</div></div>
     <div class="hud-rekke"></div>
     <canvas class="minikart" width="170" height="170"></canvas>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
     <div class="treffmerke"></div>
-    <div class="kassetips skjult">E = åpne ammokasse (lett oppgave, +10 skudd)</div>
+    <div class="kassetips skjult">E = åpne ammokasse</div>
     <div class="drapbonus">+1</div>
     <div class="skadeblink"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
-      <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · E ammokasse · Mus sikt · Klikk skyt · 1 våpen · 2 kniv · Q kast · F/høyreklikk kniv · R lad (løs oppgave) · 1–4 svar · H hint · P pause</p></div>
+      <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · E ammokasse · Mus sikt · Klikk skyt · R lad · 1 våpen · 2 kniv · Q kast · F/høyreklikk kniv · P pause</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
   const $ = (q) => el.querySelector(q);
@@ -384,31 +339,27 @@ function lagHud(rot, formler) {
     skadet() { $('.skadeblink').classList.add('vis'); clearTimeout(this._s); this._s = setTimeout(() => $('.skadeblink').classList.remove('vis'), 150); },
     kasseTips(kasse, våpen) {
       $('.kassetips').classList.toggle('skjult', !kasse && !våpen);
-      $('.kassetips').textContent = våpen ? 'E = plukk opp våpenet' : 'E = åpne ammokasse (lett oppgave, +10 skudd)';
+      $('.kassetips').textContent = våpen ? 'E = plukk opp våpenet' : `E = åpne ammokasse (+${KASSE_KULER} skudd)`;
     },
     drapBonus() { const d = $('.drapbonus'); d.classList.remove('vis'); void d.offsetWidth; d.classList.add('vis'); },
     pause(på) { $('.pause').classList.toggle('skjult', !på); },
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
-    oppdater(s, t, kamera, tema) {
+    oppdater(s, t, kamera) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
       $('.bolge').textContent = `BØLGE ${s.bølge}`;
-      $('.tema').textContent = tema ? temaNavn(tema) : 'Boss – alle temaer';
+      $('.tema').textContent = `${s.drap} drap`;
       $('.hp-fyll').style.width = Math.max(0, s.hp) + '%';
-      const mag = s.magasiner[0];
-      $('.ammo-tall').textContent = mag ? mag.kuler : 0;
-      $('.ammo-tall').classList.toggle('hs', !!mag && mag.skade > 1);
-      $('.ammo-mag').textContent = `${Math.max(0, s.magasiner.length - 1)} magasiner i reserve`;
-      const neste = [3, 5, 7].find((n) => n > s.rekke);
-      $('.hud-rekke').innerHTML = `RIKTIG PÅ RAD: <b>${s.rekke}</b><br><span>Neste: ${neste === 3 ? 'UAV (3)' : neste === 5 ? 'Rakettangrep (5)' : 'Jagerfly (7)'}</span>` + (t < s.uavTil ? `<br><span class="uav">UAV aktiv ${Math.ceil(s.uavTil - t)} s</span>` : '');
+      $('.ammo-tall').textContent = s.magasin;
+      $('.ammo-mag').textContent = s.ladesTil ? 'Lader …' : `${s.reserve} i reserve`;
+      const neste = [5, 10, 15].find((n) => n > s.rekke);
+      $('.hud-rekke').innerHTML = `DRAP PÅ RAD: <b>${s.rekke}</b><br><span>Neste: ${neste === 5 ? 'UAV (5)' : neste === 10 ? 'Rakettangrep (10)' : 'Jagerfly (15)'}</span>` + (t < s.uavTil ? `<br><span class="uav">UAV aktiv ${Math.ceil(s.uavTil - t)} s</span>` : '');
       tegnMinikart(ctx, s, t, kamera);
     },
     slutt(s, ferdig) {
       const sl = $('.sluttskjerm');
       sl.classList.remove('skjult');
-      const treff = s.riktig + s.feil ? Math.round((100 * s.riktig) / (s.riktig + s.feil)) : 0;
       sl.innerHTML = `<h2>DU FALT PÅ BØLGE ${s.bølge}</h2>
-        <div class="stat-rad"><div><b>${s.drap}</b>drap</div><div><b>${s.riktig}/${s.riktig + s.feil}</b>riktige (${treff} %)</div><div><b>+${s.xp}</b>XP</div></div>
-        ${s.feilListe.length ? '<h3>Oppgaver du bommet på</h3>' + s.feilListe.map((o) => `<div class="feilkort"><div class="kilde">${o.kilde}</div><div class="spm">${o.sporsmal}</div><div class="svar">Svar: ${o.riktig}</div><div class="losning">${o.losning}</div></div>`).join('') : '<p>Ingen feil denne runden!</p>'}
+        <div class="stat-rad"><div><b>${s.drap}</b>drap</div><div><b>${s.hodeskudd}</b>hodeskudd</div><div><b>+${s.xp}</b>XP</div></div>
         <button class="knapp tilbake">Tilbake til menyen</button>`;
       sl.querySelector('.tilbake').onclick = ferdig;
     },
