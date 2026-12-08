@@ -151,3 +151,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coop-lobby { height: 100%; overflow: auto; background: radial-gradient(ellipse at 70% 20%, #12241f 0%, #07090a 60%), var(--bg); }
 .cs-prikk { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 3px #000; }
 .blink-poeng { color: var(--aksent); font-size: 16px; margin-top: 4px; }
+
+/* GunGame */
+.gg-lobby .gg-faner { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
+.gg-lobby .gg-valg { display: grid; gap: 12px; margin: 14px auto; max-width: 420px; text-align: left; }
+.gg-lobby .gg-valg label { display: grid; gap: 6px; color: var(--dempet); letter-spacing: 1px; }
+.gg-lobby .gg-valg label b { color: var(--tekst); margin-left: 6px; }
+.gg-lobby .gg-valg input[type=range] { width: 100%; accent-color: var(--aksent); }
+.gg-lobby .vansk { display: flex; gap: 6px; }
+.gg-lobby .solo { margin: 10px 0; }
+.gg-stige { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
+.gg-stige div { background: rgba(0,0,0,.5); color: var(--dempet); padding: 4px 9px; font-size: 13px; border-bottom: 2px solid transparent; }
+.gg-stige small { opacity: .6; margin-right: 4px; }
+.gg-stige .ferdig { color: #6fa88f; }
+.gg-stige .aktiv { color: #fff; background: rgba(51,255,204,.25); border-color: var(--aksent); font-weight: 700; }
+.gg-leder { position: absolute; top: 46px; width: 100%; text-align: center; font-size: 13px; color: #f0e6c8; text-shadow: 0 1px 2px #000; }
+.gg .cs-feed span { color: var(--dempet); } .gg .cs-feed i { color: var(--gull); font-style: normal; }
+.gg .cs-feed div.meg { border-right-color: var(--aksent); background: rgba(0,0,0,.7); }
+.gg-dod { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(transparent 30%, rgba(80,0,0,.55)); }
+.gg-dod h2 { font-size: 44px; letter-spacing: 8px; color: var(--rod); margin: 0; }
+.gg-dod .av { font-size: 18px; } .gg-dod .igjen { color: var(--dempet); }
+.gg-tavle, .gg .sluttskjerm table { background: rgba(4,6,6,.85); }
+.gg-tavle { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); padding: 14px 18px; }
+.gg table { border-collapse: collapse; min-width: 420px; }
+.gg th, .gg td { padding: 5px 12px; text-align: left; } .gg th { color: var(--dempet); font-weight: 400; font-size: 12px; letter-spacing: 1px; }
+.gg tr.meg td { color: var(--aksent); }
