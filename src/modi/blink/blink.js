@@ -8,7 +8,10 @@ import { lagBlink } from '../../grafikk/blink.js';
 import { lagreProfil } from '../../profil/profil.js';
 import { lagreTid } from '../../nett/toppliste.js';
 import { VÅPEN, ZOOM_FOV, ROLIG_SEK } from './innstillinger.js';
+import { lagModell, PLASS } from '../zombies/modeller.js';
 import { SIKTE } from '../../spill/sikte.js';
+
+const modell = (v) => ({ lag: () => lagModell(v.modell), plass: PLASS[v.modell] }); // samme våpen som i GunGame
 
 // Blinkskyting på tid: ett skudd per forsøk, poeng 10–1 etter hvor nær midten. Bom: +10 s, −5 poeng, nytt forsøk.
 // Treff = neste våpen. Bom = tilbake til pistolen. Klokka går hele tiden.
@@ -30,7 +33,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   const spiller = lagSpiller(motor, {
     hindringer: bane.hindringer, start: new THREE.Vector3(0, 0, 2), kanKaste: false,
     grenser: { minX: -6, maxX: 6, minZ: 0, maxZ: 11 }, // bak skytelinja
-    våpenValg: VÅPEN[0],
+    våpenValg: modell(VÅPEN[0]),
   });
   const blink = lagBlink(scene);
   const hud = lagHud(rot);
@@ -47,7 +50,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   function settVåpen(i) {
     const v = VÅPEN[i];
     s.nr = i;
-    spiller.giVåpen(v);
+    spiller.giVåpen(modell(v));
     blink.plasser(v.avstand);
     hud.våpen(i, v);
   }

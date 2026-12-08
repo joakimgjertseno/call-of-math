@@ -10,6 +10,9 @@ import { lagreTid } from '../../nett/toppliste.js';
 import { lagBygger } from './bygger.js';
 import { lagVerden } from './verden.js';
 import { NIVÅER, FORDELER } from './nivaer.js';
+import { lagModell, PLASS } from '../zombies/modeller.js';
+import { VÅPEN } from '../zombies/vapen.js';
+import { STIGE } from '../gungame/regler.js';
 
 // Parkour på tid i en lys klosseverden, uten fiender. Bare kniven i hånda.
 // Hvert nivå åpnes med ett skudd på blinken ved startplattformen: treff = ingen straff, bom = +15 s (åpnes likevel).
@@ -106,8 +109,9 @@ function start(rot, { profil, vedSlutt, test = false }) {
     hud.nivå(i, n);
     if (!n.startPort.åpen) { // ett skudd på blinken åpner porten
       s.skudd = 1;
-      spiller.giVåpen({ lengde: 1.1, farge: 0x3a3d44 });
-      hud.melding(`NIVÅ ${i + 1} · ${n.navn.toUpperCase()}`, 'Skyt på blinken for å åpne porten (bom = +15 s)');
+      const id = STIGE[i % STIGE.length]; // samme våpen og rekkefølge som i GunGame: nivå 1 pistol, 2 MP …
+      spiller.giVåpen({ lag: () => lagModell(VÅPEN[id].modell), plass: PLASS[id] });
+      hud.melding(`NIVÅ ${i + 1} · ${n.navn.toUpperCase()}`, `Skyt på blinken med ${VÅPEN[id].navn} for å åpne porten (bom = +15 s)`);
     }
   }
   // Over startlinja: fordelen gis med en gang, og tiden på den starter
