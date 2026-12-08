@@ -1,6 +1,6 @@
 // De 7 parkournivåene i klosseverdenen, fra lett til vanskelig.
-// Hvert nivå: startplattform (terminal åpner porten) → banen under → sluttplattform
-// (terminal åpner porten) → blinkområde: ta våpenet og skyt på blinken for å låse opp neste nivå (bom = +15 s).
+// Hvert nivå: startplattform (skyt på blinken for å åpne porten, bom = +15 s) → banen under →
+// sluttplattform (terminal åpner porten) → gangvei til neste nivå. fordel gis når du går over startlinja.
 // Lava under hele banen: berører du den, dør du med en gang.
 // Grenser for hopp står i bygger.js (MAKS_HULL); bygger.hopp() advarer hvis noe blir umulig.
 export const NIVÅER = [

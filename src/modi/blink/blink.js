@@ -8,6 +8,7 @@ import { lagBlink } from '../../grafikk/blink.js';
 import { lagreProfil } from '../../profil/profil.js';
 import { lagreTid } from '../../nett/toppliste.js';
 import { VÅPEN, ZOOM_FOV, ROLIG_SEK } from './innstillinger.js';
+import { SIKTE } from '../../spill/sikte.js';
 
 // Blinkskyting på tid: ett skudd per forsøk, poeng 10–1 etter hvor nær midten. Bom: +10 s, −5 poeng, nytt forsøk.
 // Treff = neste våpen. Bom = tilbake til pistolen. Klokka går hele tiden.
@@ -103,7 +104,8 @@ function start(rot, { profil, vedSlutt, test = false }) {
     s.zoom = på;
     s.siktetFra = s.t;
     const kikkert = på && VÅPEN[s.nr].kikkert;
-    kamera.fov = !på ? 70 : kikkert ? ZOOM_FOV : 45;
+    kamera.fov = !på ? 70 : kikkert ? ZOOM_FOV : SIKTE.fov;
+    spiller.kontroll.pointerSpeed = !på ? 1 : kikkert ? SIKTE.kikkertMus : SIKTE.mus;
     kamera.updateProjectionMatrix();
     spiller.vapen.vis(!kikkert);
     spiller.vapen.sikt(på && !kikkert);

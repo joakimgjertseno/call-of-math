@@ -165,7 +165,7 @@ export function lagBygger(scene, verden) {
     terminal(type, data = {}, { x = 1 } = {}) {
       const p = new THREE.Vector3(m.x + 0.5 + x, m.y, m.z + 1.5);
       const g = new THREE.Group();
-      const farge = { start: 0x33ccaa, slutt: 0xffbb22, fordel: 0xa060ff, bonus: 0xff6a3a }[type];
+      const farge = { slutt: 0xffbb22 }[type] ?? 0x33ccaa;
       const stolpe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.4), klossMat(FLIS.kvarts));
       stolpe.position.y = 0.55;
       const skjerm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.08), new THREE.MeshBasicMaterial({ color: farge }));

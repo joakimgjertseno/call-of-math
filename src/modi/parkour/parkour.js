@@ -4,24 +4,25 @@ import { lagSpiller } from '../../spill/spiller.js';
 import { lagPause } from '../../spill/pause.js';
 import { lagStoppeklokke, formaterTid } from '../../spill/stoppeklokke.js';
 import { lagBlink } from '../../grafikk/blink.js';
-import { lagBakkeVåpen } from '../../grafikk/vapen.js';
+import { SIKTE } from '../../spill/sikte.js';
 import { lagreProfil } from '../../profil/profil.js';
 import { lagreTid } from '../../nett/toppliste.js';
 import { lagBygger } from './bygger.js';
 import { lagVerden } from './verden.js';
 import { NIVÅER, FORDELER } from './nivaer.js';
 
-// Parkour på tid i en lys klosseverden, uten fiender. Bare kniven i hånda (våpen kan plukkes opp i bonusområdene).
-// Terminaler (E): grønn åpner porten inn til nivået, gul porten ut, lilla gir en fordel
-// (flammeresistens, gjeller, dobbelthopp), oransje gir ett skudd på blinken.
-// Etter hvert nivå MÅ du skyte på blinken før neste nivå låses opp: treff = ingen straff, bom = +15 s (låses opp likevel).
-// Flammeresistens og gjeller varer 30 s fra du går inn i nivået (starter på nytt hvis du dør).
+// Parkour på tid i en lys klosseverden, uten fiender. Bare kniven i hånda.
+// Hvert nivå åpnes med ett skudd på blinken ved startplattformen: treff = ingen straff, bom = +15 s (åpnes likevel).
+// Hvert nivå har sin egen blink, så i GOD MODE kan du fly rett til et hvilket som helst nivå og låse det opp.
+// Fordelen til nivået (flammeresistens, gjeller, dobbelthopp) får du når du går over startlinja.
+// Flammeresistens og gjeller varer 30 s fra startlinja (starter på nytt hvis du dør). Gul terminal (E) åpner porten ut.
 // Lava = død med en gang. Magma = død uten flammeresistens. Død = tilbake til starten av nivået. Klokka går hele tiden.
 // Fysikk tilpasset klosser: sprinthopp over 3 klosser, vanlig hopp over 2, hopp 1 kloss opp.
 const FYSIKK = { gå: 4.3, sprint: 6.6, kne: 1.8, svøm: 3.0, hopp: 9.2, tyngde: 32, sprett: 15.5, klatre: 3.2 };
 const PUST = 5; // sekunder under vann uten gjeller
 const BOM_STRAFF = 15000; // ms lagt til tiden når du bommer på blinken
 const XP_NIVÅ = 20;
+const FOV = 78;
 
 export const parkourModus = {
   id: 'parkour',
@@ -33,7 +34,7 @@ export const parkourModus = {
 };
 
 function start(rot, { profil, vedSlutt, test = false }) {
-  const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.12, 0.2, 0.98], fov: 78 });
+  const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.12, 0.2, 0.98], fov: FOV });
   const { scene, kamera } = motor;
   const følgSol = byggOmgivelser(scene);
   const verden = lagVerden(scene);
@@ -41,21 +42,18 @@ function start(rot, { profil, vedSlutt, test = false }) {
   const m = b.markør;
 
   // ---------- Bygg alle nivåene etter hverandre ----------
+  // Startplattform (blinken svever ute til høyre) → startport → banen → sluttplattform → sluttport → gangvei
   const nivåer = NIVÅER.map((n, i) => {
-    const data = { ...n, i, spawn: null };
+    const data = { ...n, i, fra: m.z + 1 }; // fra = z der nivåets område begynner
     b.plattform(6, { type: 'kvarts' });
     data.spawn = new THREE.Vector3(m.x + 0.5, m.y, m.z + 4.5);
-    b.terminal('start', { nivå: i });
-    if (n.fordel) b.terminal('fordel', { nivå: i, fordel: n.fordel }, { x: -1 });
+    data.blinkPos = new THREE.Vector3(m.x + 18, m.y + 1, m.z + 3);
     data.startPort = b.port(i, 'start');
     n.bygg(b);
     b.hopp(2, { type: 'kvarts', lengde: 4, bredde: 2 });
     b.terminal('slutt', { nivå: i });
     data.sluttPort = b.port(i, 'slutt');
-    // Bonusområde: bred plattform med våpen og terminal, blinken svever ute til høyre
-    b.plattform(7, { bredde: 3, type: 'planke' });
-    data.bonus = { våpenPos: new THREE.Vector3(m.x + 3, m.y + 1, m.z + 5.5), blinkPos: new THREE.Vector3(m.x + 18, m.y + 1, m.z + 4) };
-    m.z += 3; b.terminal('bonus', { nivå: i }, { x: 2.5 }); m.z -= 3;
+    b.plattform(3, { bredde: 1, type: 'planke' }); // gangvei til neste nivå
     return data;
   });
   if (b.advarsler.length) console.warn('Parkour: umulige hopp', b.advarsler);
@@ -70,20 +68,18 @@ function start(rot, { profil, vedSlutt, test = false }) {
   verden.byggMesh();
 
   const spiller = lagSpiller(motor, {
-    omgivelser: verden.omgivelser, fysikk: FYSIKK, start: nivåer[0].spawn, harVåpen: false, ingenGulv: true, kanFly: test,
+    omgivelser: verden.omgivelser, fysikk: FYSIKK, start: nivåer[0].spawn, harVåpen: false, kanKaste: false, ingenGulv: true, kanFly: test,
   });
   kamera.rotation.set(0, 0, 0);
   const blink = lagBlink(scene);
-  const bakkeVåpen = lagBakkeVåpen();
-  scene.add(bakkeVåpen);
   const hud = lagHud(rot, test);
   const klokke = lagStoppeklokke();
 
   const s = {
     nivå: 0, over: false, t: 0, død: 0, bonus: 0, dødPerNivå: NIVÅER.map(() => 0),
-    fordeler: new Set(), pust: PUST, bonusSkudd: 0, splitter: [], sisteSplit: 0,
-    skutt: new Set(), // nivåer der du har skutt på blinken (låser opp neste)
-    nivåStart: -99, startet: -1, // når du gikk inn i nivået (fordeler med varighet regnes fra da), og hvilket nivå
+    fordeler: new Set(), pust: PUST, skudd: 0, splitter: [], sisteSplit: 0, zoom: false,
+    inne: -1, // nivået du har gått over startlinja til (-1 = står på en startplattform)
+    nivåStart: -99, // når du gikk over startlinja (fordeler med varighet regnes fra da)
   };
   const pause = lagPause(motor, spiller, {
     vis: (på) => hud.pause(på), erOver: () => s.over,
@@ -91,7 +87,8 @@ function start(rot, { profil, vedSlutt, test = false }) {
   });
   if (location.search.includes('debug')) window.__com = { s, spiller, b, nivåer, verden };
 
-  // Har du fordelen akkurat nå? Fordeler med varighet (flamme, gjeller) varer 30 s fra du gikk inn i nivået.
+  // ---------- Fordeler ----------
+  // Fordeler med varighet (flamme, gjeller) varer 30 s fra du gikk over startlinja.
   function harFordel(f) {
     if (!s.fordeler.has(f)) return false;
     const v = FORDELER[f].varighet;
@@ -99,19 +96,33 @@ function start(rot, { profil, vedSlutt, test = false }) {
   }
   const igjenAv = (f) => (FORDELER[f].varighet ? Math.max(0, FORDELER[f].varighet - (s.t - s.nivåStart)) : null);
 
-  function giFordel(f) {
-    s.fordeler.add(f);
-    if (f === 'dobbelthopp') spiller.gi('dobbelthopp');
-    hud.fordeler(s.fordeler);
-  }
-
+  // ---------- Nivåer ----------
+  // Hvilket nivå er du i? Det siste nivået du har kommet til langs banen (så GOD MODE kan fly rett til et hvilket som helst nivå)
+  const nivåVed = (z) => nivåer.reduce((i, n) => (z < n.fra ? n.i : i), 0);
   function gåTilNivå(i) {
-    s.nivå = i;
+    s.nivå = i; s.inne = -1;
     const n = nivåer[i];
-    bakkeVåpen.position.copy(n.bonus.våpenPos);
-    bakkeVåpen.visible = true;
-    blink.plasserVed(n.bonus.blinkPos, -Math.PI / 2);
+    blink.plasserVed(n.blinkPos, -Math.PI / 2);
     hud.nivå(i, n);
+    if (!n.startPort.åpen) { // ett skudd på blinken åpner porten
+      s.skudd = 1;
+      spiller.giVåpen({ lengde: 1.1, farge: 0x3a3d44 });
+      hud.melding(`NIVÅ ${i + 1} · ${n.navn.toUpperCase()}`, 'Skyt på blinken for å åpne porten (bom = +15 s)');
+    }
+  }
+  // Over startlinja: fordelen gis med en gang, og tiden på den starter
+  function gåInn(i) {
+    const n = nivåer[i];
+    s.inne = i; s.nivåStart = s.t;
+    for (const f of [...s.fordeler]) if (FORDELER[f].varighet && f !== n.fordel) s.fordeler.delete(f); // tidsbegrensede fra før går ut
+    if (n.fordel && !s.fordeler.has(n.fordel)) {
+      s.fordeler.add(n.fordel);
+      if (n.fordel === 'dobbelthopp') spiller.gi('dobbelthopp');
+      hud.melding(FORDELER[n.fordel].navn.toUpperCase(), FORDELER[n.fordel].tekst);
+    } else hud.melding(`NIVÅ ${i + 1}`, `${n.navn} – ${n.tips}`);
+    hud.fordeler(s.fordeler);
+    settZoom(false);
+    spiller.taVåpen();
   }
 
   function dø(årsak) {
@@ -119,75 +130,55 @@ function start(rot, { profil, vedSlutt, test = false }) {
     s.dødPerNivå[s.nivå]++;
     hud.død(s.død);
     s.pust = PUST;
-    if (s.startet === s.nivå) s.nivåStart = s.t; // tiden på fordelene starter på nytt
+    s.inne = -1; // du går over startlinja igjen, og tiden på fordelen starter på nytt
     hud.melding('DU DØDE', `${årsak} – tilbake til starten av nivå ${s.nivå + 1}`);
     spiller.teleporter(nivåer[s.nivå].spawn, 0);
   }
 
-  // ---------- Terminaler ----------
-  // (startterminalen til neste nivå tas med, så den kan si fra at nivået er låst)
-  const nærmesteTerminal = () => b.terminaler.find((t) => !t.ferdig && (t.nivå === s.nivå || (t.type === 'start' && t.nivå === s.nivå + 1))
-    && t.pos.distanceTo(spiller.pos) < 2.3 && !(t.type === 'fordel' && s.fordeler.has(t.fordel)));
-
+  // ---------- Sluttterminal (E) ----------
+  const nærmesteTerminal = () => b.terminaler.find((t) => !t.ferdig && t.nivå === s.nivå && t.pos.distanceTo(spiller.pos) < 2.3);
   function brukTerminal(t) {
-    const n = nivåer[t.nivå];
-    if (t.type === 'start') {
-      if (t.nivå > 0 && !s.skutt.has(t.nivå - 1)) { hud.melding('NIVÅET ER LÅST', 'Skyt på blinken først (oransje terminal bak deg)'); return; }
-      // Tidsbegrensede fordeler fra forrige nivå forsvinner
-      for (const f of [...s.fordeler]) if (FORDELER[f].varighet && f !== n.fordel) s.fordeler.delete(f);
-      hud.fordeler(s.fordeler);
-      s.nivåStart = s.t; s.startet = t.nivå;
-      t.ferdig = true; s.bonusSkudd = 0; b.åpne(n.startPort); spiller.taVåpen(); hud.melding(`NIVÅ ${t.nivå + 1}`, `${n.navn} – ${n.tips}`);
-    }
-    if (t.type === 'fordel') { t.ferdig = true; giFordel(t.fordel); hud.melding(FORDELER[t.fordel].navn.toUpperCase(), FORDELER[t.fordel].tekst); }
-    if (t.type === 'slutt') {
-      t.ferdig = true;
-      const nå = klokke.tid();
-      s.splitter[t.nivå] = nå - s.sisteSplit;
-      s.sisteSplit = nå;
-      b.åpne(n.sluttPort);
-      if (!test) profil.xp += XP_NIVÅ;
-      if (t.nivå === nivåer.length - 1) return ferdig();
-      hud.melding('PORTEN ER ÅPEN', 'Ta våpenet og skyt på blinken for å låse opp neste nivå (bom = +15 s)');
-    }
-    if (t.type === 'bonus') {
-      if (!spiller.tilstand.harVåpen) { hud.melding('PLUKK OPP VÅPENET FØRST', 'E ved våpenet'); return; }
-      t.ferdig = true; // ett skudd per nivå
-      s.bonusSkudd = 1;
-      spiller.vapen.settAktiv('våpen');
-      hud.melding('1 SKUDD', 'Treff den bevegelige blinken');
-    }
+    t.ferdig = true;
+    const nå = klokke.tid();
+    s.splitter[t.nivå] = nå - s.sisteSplit;
+    s.sisteSplit = nå;
+    b.åpne(nivåer[t.nivå].sluttPort);
+    if (!test) profil.xp += XP_NIVÅ;
+    if (t.nivå === nivåer.length - 1) return ferdig();
+    hud.melding('PORTEN ER ÅPEN', 'Videre til neste nivå');
   }
 
-  // ---------- Skyting på bonusblinken ----------
+  // ---------- Blinken: ett skudd åpner porten inn til nivået ----------
   const ray = new THREE.Raycaster();
   function skyt() {
-    if (s.bonusSkudd <= 0 || spiller.aktiv !== 'våpen' || !spiller.låst) return;
-    s.bonusSkudd = 0;
+    if (s.skudd <= 0 || spiller.aktiv !== 'våpen' || !spiller.låst) return;
+    s.skudd = 0;
     spiller.vapen.skyt();
     blink.gruppe.updateMatrixWorld(true);
     ray.setFromCamera({ x: 0, y: 0 }, kamera);
-    s.skutt.add(s.nivå);
+    b.åpne(nivåer[s.nivå].startPort);
     if (blink.treff(ray)) {
       s.bonus++;
-      hud.melding('TREFF!', 'Neste nivå er låst opp');
+      hud.melding('TREFF!', 'Porten er åpen');
     } else {
       klokke.trekkFra(-BOM_STRAFF);
-      hud.melding('BOM – +15 SEKUNDER', 'Neste nivå er låst opp likevel');
+      hud.melding('BOM – +15 SEKUNDER', 'Porten er åpen likevel');
     }
+  }
+  // Sikte inn (hold høyreklikk) mot blinken
+  function settZoom(på) {
+    if (på && spiller.aktiv !== 'våpen') return;
+    if (s.zoom === på) return;
+    s.zoom = på;
+    kamera.fov = på ? SIKTE.fov : FOV;
+    kamera.updateProjectionMatrix();
+    spiller.vapen.sikt(på);
+    spiller.kontroll.pointerSpeed = på ? SIKTE.mus : 1;
   }
 
   // ---------- Input ----------
   motor.lytt(window, 'keydown', (e) => {
-    if (pause.på || e.repeat) return;
-    if (e.code !== 'KeyE') return;
-    if (spiller.plukkOpp()) return;
-    if (bakkeVåpen.visible && bakkeVåpen.position.distanceTo(kamera.position) < 2.5) {
-      bakkeVåpen.visible = false;
-      spiller.giVåpen({ lengde: 1.1, farge: 0x3a3d44 });
-      hud.melding('VÅPEN', 'Gå til bonusterminalen (oransje) for et skudd');
-      return;
-    }
+    if (pause.på || e.repeat || e.code !== 'KeyE') return;
     const t = nærmesteTerminal();
     if (t) brukTerminal(t);
   });
@@ -195,7 +186,9 @@ function start(rot, { profil, vedSlutt, test = false }) {
     if (pause.på) return;
     if (e.button === 0 && spiller.aktiv === 'våpen') skyt();
     if (e.button === 0 && spiller.aktiv === 'kniv') spiller.vapen.stikk();
+    if (e.button === 2) settZoom(true);
   });
+  motor.lytt(window, 'mouseup', (e) => { if (e.button === 2) settZoom(false); });
   hud.pauseKnapper(() => pause.sett(false), () => { s.over = true; motor.rydd(); vedSlutt(); });
 
   // ---------- Løkke ----------
@@ -205,11 +198,10 @@ function start(rot, { profil, vedSlutt, test = false }) {
     spiller.oppdater(dt, s.t);
     følgSol(spiller.pos);
     blink.oppdater(s.t, { fart: 1.2 + s.nivå * 0.15, utslag: 3 });
-    bakkeVåpen.rotation.y = s.t;
 
-    // Når spilleren har skutt på blinken og går inn på neste startplattform, er vi på neste nivå
-    const neste = nivåer[s.nivå + 1];
-    if (neste && s.skutt.has(s.nivå) && spiller.pos.z < neste.spawn.z + 0.5) gåTilNivå(s.nivå + 1);
+    const i = nivåVed(spiller.pos.z);
+    if (i !== s.nivå) gåTilNivå(i);
+    if (s.inne !== s.nivå && spiller.pos.z < nivåer[s.nivå].startPort.h.z) gåInn(s.nivå);
 
     // Farer
     const st = spiller.tilstand;
@@ -221,9 +213,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
     if (underVann && !harFordel('gjeller')) { s.pust -= dt; if (s.pust <= 0) dø(s.fordeler.has('gjeller') ? 'Druknet – gjellene gikk ut' : 'Druknet – du trenger gjeller'); }
     else s.pust = Math.min(PUST, s.pust + dt * 2);
 
-    const t = nærmesteTerminal();
-    const våpenNær = bakkeVåpen.visible && bakkeVåpen.position.distanceTo(kamera.position) < 2.5;
-    hud.tips(våpenNær ? 'E = plukk opp våpen' : t ? `E = ${tipsTekst(t)}` : '');
+    hud.tips(nærmesteTerminal() ? 'E = åpne porten' : s.skudd ? 'Skyt på blinken (høyreklikk = sikt inn)' : '');
     hud.oppdater(klokke.tid(), s, st, PUST, igjenAv);
   });
 
@@ -231,9 +221,8 @@ function start(rot, { profil, vedSlutt, test = false }) {
     s.over = true;
     const total = klokke.tid();
     spiller.lås_opp();
-    // Formler-modus har bare delt toppliste, ikke egen rekord i profilen
     const før = profil.parkourBeste;
-    if (!test) { // testrunder (med flyging) gir ingen rekord
+    if (!test) { // GOD MODE-runder (med flyging) gir ingen rekord
       if (!før || total < før) profil.parkourBeste = total;
       lagreProfil(profil);
       lagreTid('parkour', profil.navn, total, s.splitter).catch(() => {});
@@ -241,13 +230,11 @@ function start(rot, { profil, vedSlutt, test = false }) {
     hud.slutt(total, s, før, nivåer, () => { motor.rydd(); vedSlutt(); });
   }
 
-  gåTilNivå(0);
   spiller.teleporter(nivåer[0].spawn, 0);
+  gåTilNivå(0);
   spiller.lås();
-  hud.melding('PARKOUR', 'Gå til terminalen (grønn) og trykk E for å starte');
 }
 
-const tipsTekst = (t) => ({ start: 'start nivået', slutt: 'åpne porten', fordel: `ta ${FORDELER[t.fordel]?.navn}`, bonus: 'ett skudd på blinken (låser opp neste nivå)' }[t.type]);
 
 // Lys dag: blå himmel, sol med skygger som følger spilleren, og flate skyer i klossestil
 function byggOmgivelser(scene) {
@@ -305,10 +292,10 @@ function lagHud(rot, test) {
       el.querySelectorAll('.fordeler span[data-f]').forEach((sp) => {
         const igjen = igjenAv(sp.dataset.f);
         if (igjen === null) return;
-        const startet = s.startet === s.nivå; // før du har startet nivået står den på 30 s
-        sp.querySelector('b').textContent = ` ${startet ? Math.ceil(igjen) : 30} s`;
-        sp.classList.toggle('utgått', startet && igjen <= 0);
-        sp.classList.toggle('snart', startet && igjen > 0 && igjen < 8);
+        const inne = s.inne === s.nivå; // før startlinja står den på full tid
+        sp.querySelector('b').textContent = ` ${inne ? Math.ceil(igjen) : FORDELER[sp.dataset.f].varighet} s`;
+        sp.classList.toggle('utgått', inne && igjen <= 0);
+        sp.classList.toggle('snart', inne && igjen > 0 && igjen < 8);
       });
       $('.blink-tid').textContent = formaterTid(ms);
       $('.pust').classList.toggle('skjult', s.pust >= pustMaks);
@@ -319,7 +306,7 @@ function lagHud(rot, test) {
       sl.classList.remove('skjult');
       const rekord = !før || total < før;
       sl.innerHTML = `<h2>${rekord ? 'NY PERSONLIG REKORD!' : 'BANEN FULLFØRT'}</h2>
-        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.død}</b>dødsfall</div><div><b>${s.bonus}/${nivåer.length - 1}</b>blinktreff</div></div>
+        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.død}</b>dødsfall</div><div><b>${s.bonus}/${nivåer.length}</b>blinktreff</div></div>
         ${før ? `<p>Forrige beste: ${formaterTid(før)}</p>` : ''}
         <table class="record splitter"><tr><th>Nivå</th><th>Tid</th><th>Dødsfall</th></tr>
         ${nivåer.map((n, i) => `<tr><td>${i + 1}. ${n.navn}</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td><td>${s.dødPerNivå[i]}</td></tr>`).join('')}</table>

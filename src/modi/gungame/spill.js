@@ -12,6 +12,7 @@ import { byggArena, ARENA } from './arena.js';
 import { STIGE, KNIVTRINN, KNIV, RESPAWN_SEK, HELSE_IGJEN, BOTNIVÅ, BOTNAVN, etterDrap } from './regler.js';
 import { nyAi, oppdaterBot } from './bot.js';
 import { lagHud, våpenNavn } from './hud.js';
+import { SIKTE } from '../../spill/sikte.js';
 
 // Selve GunGame-runden.
 // oppsett = { bots: 0–10, vansk: 'lett' | 'middels' | 'vanskelig', hp: 1–100 }
@@ -145,11 +146,11 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     if (på === s.kikkert) return;
     s.kikkert = på;
     const kikkert = på && VÅPEN[id].kikkert;
-    kamera.fov = !på ? 74 : kikkert ? 22 : 52;
+    kamera.fov = !på ? 74 : kikkert ? 22 : SIKTE.fov;
     kamera.updateProjectionMatrix();
     vapen.vis(!kikkert);
     vapen.sikt(på && !kikkert);
-    spiller.kontroll.pointerSpeed = !på ? 1 : kikkert ? 0.35 : 0.7;
+    spiller.kontroll.pointerSpeed = !på ? 1 : kikkert ? SIKTE.kikkertMus : SIKTE.mus;
     hud.kikkert(kikkert, på);
   }
   function spredning(v) {
@@ -158,7 +159,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     if (!st.påBakken) g += 5;
     if (st.kne) g *= 0.65;
     if (v.kikkert && !s.kikkert) g += 4;
-    if (s.kikkert && !v.kikkert) g *= 0.45;
+    if (s.kikkert && !v.kikkert) g *= SIKTE.presisjon;
     return g;
   }
 

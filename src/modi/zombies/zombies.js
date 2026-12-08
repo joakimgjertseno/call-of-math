@@ -13,6 +13,7 @@ import { lagModell, PLASS } from './modeller.js';
 import { lagHelikopter } from './helikopter.js';
 import { lagMedspiller } from './medspiller.js';
 import { settReis } from './soldat.js';
+import { SIKTE } from '../../spill/sikte.js';
 
 // Zombies i Vietnam. Du starter med pistol og kniv og tjener penger på drap.
 // Penger brukes på våpen som henger på veggene, ammo, UAV/helikopter (radio og nødbluss) og nye soner.
@@ -113,11 +114,11 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     if (på === s.kikkert) return;
     s.kikkert = på;
     const kikkert = på && VÅPEN[id].kikkert;
-    kamera.fov = !på ? 74 : kikkert ? 22 : 52;
+    kamera.fov = !på ? 74 : kikkert ? 22 : SIKTE.fov;
     kamera.updateProjectionMatrix();
     vapen.vis(!kikkert);
     vapen.sikt(på && !kikkert);
-    spiller.kontroll.pointerSpeed = !på ? 1 : kikkert ? 0.35 : 0.7;
+    spiller.kontroll.pointerSpeed = !på ? 1 : kikkert ? SIKTE.kikkertMus : SIKTE.mus;
     hud.kikkert(kikkert, på);
   }
 
@@ -131,7 +132,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     if (!st.påBakken) g += 5;
     if (st.kne) g *= 0.65;
     if (v.kikkert && !s.kikkert) g += 4;
-    if (s.kikkert && !v.kikkert) g *= 0.45; // siktet inn: mye mer presist
+    if (s.kikkert && !v.kikkert) g *= SIKTE.presisjon; // siktet inn: mye mer presist
     return g;
   }
 
