@@ -177,7 +177,7 @@ function lagHud(rot) {
   el.className = 'hud';
   el.innerHTML = `
     <div class="sikte"></div>
-    <div class="kikkert skjult"></div>
+    <div class="kikkert skjult" style="inset: -15%"></div>
     <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div><div class="blink-poeng">0 poeng</div></div>
     <div class="gungame"></div>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
@@ -201,7 +201,10 @@ function lagHud(rot) {
       $('.blink-tid').textContent = formaterTid(ms);
       $('.ammo-tall').textContent = s.kuler;
       $('.blink-poeng').textContent = `${s.poeng} poeng`;
-      $('.sikte').style.transform = `translate(${(sv.x * innerWidth) / 2}px, ${(-sv.y * innerHeight) / 2}px)`;
+      // Siktet (og trådkorset i kikkerten) svaier – skuddet går nøyaktig dit de peker
+      const flytt = `translate(${(sv.x * innerWidth) / 2}px, ${(-sv.y * innerHeight) / 2}px)`;
+      $('.sikte').style.transform = flytt;
+      $('.kikkert').style.transform = flytt;
     },
     slutt(total, s, før, ferdig) {
       const sl = $('.sluttskjerm');

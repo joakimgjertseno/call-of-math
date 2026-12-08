@@ -13,6 +13,7 @@ function mønster(antall, { opp = 0.6, side = 0.5, tak = 9, venstreFørst = true
   const ut = [];
   let x = 0, y = 0;
   for (let i = 0; i < antall; i++) {
+    if (i === 0) { ut.push([0, 0]); continue; } // første skudd går rett der siktet er
     y += i < tak ? opp * (1 - i / (tak * 2.2)) : opp * 0.12;
     if (i >= tak - 3) {
       // Fast sving: venstre i 5 skudd, høyre i 7, venstre igjen …

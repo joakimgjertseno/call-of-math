@@ -159,8 +159,10 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     kamera.localToWorld(munning.set(0.18, -0.16, -0.7));
     for (let k = 0; k < (v.hagl || 1); k++) {
       // Kula går dit mønsteret sier, minus det kameraet allerede er dratt opp, pluss tilfeldig spredning
-      const r = spr * Math.sqrt(Math.random()), θ = Math.random() * Math.PI * 2;
-      const ox = mx - s.punch.x + Math.cos(θ) * r, oy = my - s.punch.y + Math.sin(θ) * r;
+      // Gjennom sniperkikkerten går kula nøyaktig der trådkorset er
+      const iKikkert = s.kikkert && v.kikkert;
+      const r = iKikkert ? 0 : spr * Math.sqrt(Math.random()), θ = Math.random() * Math.PI * 2;
+      const ox = iKikkert ? 0 : mx - s.punch.x + Math.cos(θ) * r, oy = iKikkert ? 0 : my - s.punch.y + Math.sin(θ) * r;
       retning.set(Math.tan(ox * grad), Math.tan(oy * grad), -1).normalize().applyQuaternion(kamera.quaternion);
       kule(v, retning);
     }
