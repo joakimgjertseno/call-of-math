@@ -11,7 +11,7 @@ export function lagHud(rot, { test = false } = {}) {
   el.className = 'hud cs';
   el.innerHTML = `
     <div class="cs-sikte"><i class="o"></i><i class="n"></i><i class="v"></i><i class="h"></i></div>
-    <div class="kikkert skjult"></div>
+    <div class="kikkert skjult"></div><div class="cs-prikk skjult"></div>
     <div class="cs-venstre"><canvas class="cs-radar" width="${RADAR}" height="${RADAR}"></canvas><div class="cs-sone"></div><div class="cs-penger">$0</div><div class="cs-pluss"></div></div>
     <div class="cs-topp"><div class="cs-bolge"></div><div class="cs-klokke"></div><div class="cs-igjen"></div></div>
     <div class="cs-feed"></div>
@@ -24,7 +24,7 @@ export function lagHud(rot, { test = false } = {}) {
     <div class="treffmerke"></div>
     <div class="skadeblink"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
-      <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · Mus sikt · Klikk skyt · Høyreklikk kikkert (sniper) / kniv · R lad<br>
+      <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · Mus sikt · Klikk skyt · Høyreklikk (hold) sikt inn · R lad<br>
       1 hovedvåpen · 2 pistol · 3 kniv · musehjul bytt · F kniv · E kjøp/bruk · P pause${test ? '<br>TEST: 2× Mellomrom = fly av/på · Mellomrom opp · Shift ned' : ''}</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
@@ -51,7 +51,8 @@ export function lagHud(rot, { test = false } = {}) {
       k.classList.toggle('skjult', !tekst);
       if (tekst) { k.innerHTML = tekst; k.classList.toggle('dyr', !kanBetale); }
     },
-    kikkert(på) { $('.kikkert').classList.toggle('skjult', !på); $('.cs-sikte').classList.toggle('skjult', på); },
+    // kikkert: sniperkikkert; siktet: siktet inn med vanlig våpen (sikteringen skjules, siktet på våpenet brukes)
+    kikkert(på, siktet = på) { $('.kikkert').classList.toggle('skjult', !på); $('.cs-sikte').classList.toggle('skjult', siktet); $('.cs-prikk').classList.toggle('skjult', !siktet || på); },
     pause(på) { $('.pause').classList.toggle('skjult', !på); },
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
 

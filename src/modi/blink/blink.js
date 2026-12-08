@@ -9,16 +9,17 @@ import { lagreProfil } from '../../profil/profil.js';
 import { lagreTid } from '../../nett/toppliste.js';
 import { VÅPEN, ZOOM_FOV } from './innstillinger.js';
 
-// Gungame + blinkskyting på tid: ett skudd per forsøk.
+// Blinkskyting på tid: ett skudd per forsøk, poeng 10–1 etter hvor nær midten. Bom: +10 s, −5 poeng, nytt forsøk.
 // Treff = neste våpen. Bom = tilbake til pistolen. Klokka går hele tiden.
 const XP_FULLFØRT = 100;
+const BOM_STRAFF_MS = 10000, BOM_POENG = 5; // straff for bom
 export const blinkModus = {
   id: 'blink',
   navn: 'Blinkskyting',
-  beskrivelse: 'Gungame på tid: ett skudd, treff blinken',
+  beskrivelse: 'På tid: treff blinken med 7 våpen – 10 poeng i midten, bom gir +10 s',
   start,
   harTest: true, // Test-knapp: bom gir nytt skudd med samme våpen
-  testTekst: 'Evig skudd: bom gir nytt forsøk med samme våpen.',
+  testTekst: 'Bom gir ingen straff.',
 };
 
 function start(rot, { profil, vedSlutt, test = false }) {
@@ -34,7 +35,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   const hud = lagHud(rot);
   const klokke = lagStoppeklokke();
 
-  const s = { nr: 0, kuler: 0, fase: 'skyt', bom: 0, over: false, zoom: false, t: 0, splitter: [], sisteSplit: 0 };
+  const s = { nr: 0, kuler: 0, fase: 'skyt', bom: 0, over: false, zoom: false, t: 0, splitter: [], sisteSplit: 0, poeng: 0, poengPer: [] };
   const pause = lagPause(motor, spiller, {
     vis: (på) => hud.pause(på), erOver: () => s.over,
     vedEndring: (på) => (på ? klokke.stopp() : klokke.fortsett()),
@@ -78,34 +79,35 @@ function start(rot, { profil, vedSlutt, test = false }) {
     s.fase = 'venter';
     spiller.vapen.skyt();
     ray.setFromCamera(sving(), kamera);
-    if (blink.treff(ray)) {
-      hud.melding('TREFF!', 'Neste våpen');
+    const poeng = blink.treff(ray); // 10 innerst … 1 ytterst, 0 = bom
+    if (poeng) {
+      s.poeng += poeng;
+      s.poengPer[s.nr] = (s.poengPer[s.nr] || 0) + poeng;
+      hud.melding(`TREFF! ${poeng} POENG`, 'Neste våpen');
       setTimeout(() => !s.over && nesteVåpen(), 700);
     } else {
+      // Bom: nytt forsøk med samme våpen, men +10 s på tida og −5 poeng (ikke i testmodus)
       s.bom++;
-      setTimeout(() => {
-        if (s.over) return;
-        if (test) return nyttForsøk('BOM – PRØV IGJEN'); // testmodus: evig skudd, samme våpen
-        s.sisteSplit = klokke.tid();
-        s.splitter = [];
-        settVåpen(0);
-        nyttForsøk('BOM – TILBAKE TIL PISTOLEN');
-      }, 900);
+      if (!test) { klokke.trekkFra(-BOM_STRAFF_MS); s.poeng -= BOM_POENG; s.poengPer[s.nr] = (s.poengPer[s.nr] || 0) - BOM_POENG; }
+      setTimeout(() => !s.over && nyttForsøk(test ? 'BOM – PRØV IGJEN' : `BOM – +10 SEK, −${BOM_POENG} POENG`), 900);
     }
   }
 
+  // Sikte inn (hold høyreklikk): alle våpen zoomer, sniperen får kikkert
   function settZoom(på) {
     if (s.zoom === på) return;
     s.zoom = på;
-    kamera.fov = på ? ZOOM_FOV : 70;
+    const kikkert = på && VÅPEN[s.nr].kikkert;
+    kamera.fov = !på ? 70 : kikkert ? ZOOM_FOV : 45;
     kamera.updateProjectionMatrix();
-    spiller.vapen.vis(!på);
-    hud.kikkert(på);
+    spiller.vapen.vis(!kikkert);
+    spiller.vapen.sikt(på && !kikkert);
+    hud.kikkert(kikkert);
   }
   motor.lytt(window, 'mousedown', (e) => {
     if (pause.på) return;
     if (e.button === 0) skyt();
-    if (e.button === 2 && VÅPEN[s.nr].kikkert && spiller.aktiv === 'våpen') settZoom(true);
+    if (e.button === 2 && spiller.aktiv === 'våpen') settZoom(true);
   });
   motor.lytt(window, 'mouseup', (e) => { if (e.button === 2) settZoom(false); });
   hud.pauseKnapper(() => pause.sett(false), () => { s.over = true; motor.rydd(); vedSlutt(); });
@@ -176,7 +178,7 @@ function lagHud(rot) {
   el.innerHTML = `
     <div class="sikte"></div>
     <div class="kikkert skjult"></div>
-    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div></div>
+    <div class="hud-topp"><div class="bolge blink-tid">0:00.0</div><div class="tema"></div><div class="blink-poeng">0 poeng</div></div>
     <div class="gungame"></div>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
     <div class="hud-ammo"><div class="ammo-tall">0</div><div class="ammo-mag">skudd</div></div>
@@ -198,6 +200,7 @@ function lagHud(rot) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
       $('.blink-tid').textContent = formaterTid(ms);
       $('.ammo-tall').textContent = s.kuler;
+      $('.blink-poeng').textContent = `${s.poeng} poeng`;
       $('.sikte').style.transform = `translate(${(sv.x * innerWidth) / 2}px, ${(-sv.y * innerHeight) / 2}px)`;
     },
     slutt(total, s, før, ferdig) {
@@ -205,10 +208,10 @@ function lagHud(rot) {
       sl.classList.remove('skjult');
       const rekord = !før || total < før;
       sl.innerHTML = `<h2>${rekord ? 'NY PERSONLIG REKORD!' : 'FULLFØRT'}</h2>
-        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.bom}</b>bom</div><div><b>+${XP_FULLFØRT}</b>XP</div></div>
+        <div class="stat-rad"><div><b>${formaterTid(total)}</b>total tid</div><div><b>${s.poeng}</b>poeng (maks ${VÅPEN.length * 10})</div><div><b>${s.bom}</b>bom</div><div><b>+${XP_FULLFØRT}</b>XP</div></div>
         ${før ? `<p>Forrige beste: ${formaterTid(før)}</p>` : ''}
-        <table class="record splitter"><tr><th>Våpen</th><th>Avstand</th><th>Tid (siste forsøk)</th></tr>
-        ${VÅPEN.map((v, i) => `<tr><td>${v.navn}</td><td>${v.avstand} m</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td></tr>`).join('')}</table>
+        <table class="record splitter"><tr><th>Våpen</th><th>Avstand</th><th>Tid</th><th>Poeng</th></tr>
+        ${VÅPEN.map((v, i) => `<tr><td>${v.navn}</td><td>${v.avstand} m</td><td>${s.splitter[i] ? formaterTid(s.splitter[i]) : '–'}</td><td>${s.poengPer[i] ?? 0}</td></tr>`).join('')}</table>
         <button class="knapp tilbake">Tilbake til menyen</button>`;
       sl.querySelector('.tilbake').onclick = ferdig;
     },

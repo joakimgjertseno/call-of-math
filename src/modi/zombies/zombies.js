@@ -106,15 +106,21 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     }
   }
   const slots = () => ['primær', 'pistol', 'kniv'].filter((x) => x !== 'primær' || s.primær);
+  // Sikte inn (hold høyreklikk): alle våpen zoomer og blir mer presise. Sniper får kikkert.
   function sikt(på) {
+    const id = aktivId();
+    if (på && (!id || s.ladesTil || s.nede)) return;
     if (på === s.kikkert) return;
     s.kikkert = på;
-    kamera.fov = på ? 22 : 74;
+    const kikkert = på && VÅPEN[id].kikkert;
+    kamera.fov = !på ? 74 : kikkert ? 22 : 52;
     kamera.updateProjectionMatrix();
-    vapen.vis(!på);
-    spiller.kontroll.pointerSpeed = på ? 0.35 : 1;
-    hud.kikkert(på);
+    vapen.vis(!kikkert);
+    vapen.sikt(på && !kikkert);
+    spiller.kontroll.pointerSpeed = !på ? 1 : kikkert ? 0.35 : 0.7;
+    hud.kikkert(kikkert, på);
   }
+
 
   // Unøyaktighet (grader) akkurat nå: mer når du går, mye mer i lufta, mindre på kne
   function spredning(v) {
@@ -125,6 +131,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     if (!st.påBakken) g += 5;
     if (st.kne) g *= 0.65;
     if (v.kikkert && !s.kikkert) g += 4;
+    if (s.kikkert && !v.kikkert) g *= 0.45; // siktet inn: mye mer presist
     return g;
   }
 
@@ -557,12 +564,12 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   });
   motor.lytt(window, 'mousedown', (e) => {
     if (!spiller.låst) return;
-    if (e.button === 2) { const id = aktivId(); return id && VÅPEN[id].kikkert && !s.ladesTil ? sikt(!s.kikkert) : stikk(true); }
+    if (e.button === 2) return aktivId() ? sikt(true) : stikk(true);
     if (e.button !== 0) return;
     if (s.slot === 'kniv') return stikk(false);
     s.holder = true; skyt();
   });
-  motor.lytt(window, 'mouseup', (e) => { if (e.button === 0) s.holder = false; });
+  motor.lytt(window, 'mouseup', (e) => { if (e.button === 0) s.holder = false; if (e.button === 2) sikt(false); });
   hud.pauseKnapp(() => pause.sett(false), slutt);
 
   // ---------- Løkke ----------
@@ -572,7 +579,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     t += dt;
     const id = aktivId();
     const sp = spiller.pos;
-    spiller.tilstand.fartFaktor = (VEKT[id] || 1.05) * kart.fartFaktor(sp) * s.fartBonus * (s.kikkert ? 0.5 : 1);
+    spiller.tilstand.fartFaktor = (VEKT[id] || 1.05) * kart.fartFaktor(sp) * s.fartBonus * (s.kikkert ? 0.6 : 1);
     spiller.oppdater(dt, t, !s.nede);
     s.sone = soneVed(sp.x, sp.z);
     if (s.ladesTil && t >= s.ladesTil) ferdigLadet();

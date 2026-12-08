@@ -15,11 +15,14 @@ export function lagVapen(kamera, valg = {}) {
   kamera.add(kniv);
 
   let aktiv = 'våpen', rekyl = 0, blinkTid = 0, stikkTid = 0, synlig = true, lading = 0, styrke = 1;
-  let plass = valg.plass || [0.28, -0.25, -0.45];
+  let plass = valg.plass || [0.28, -0.25, -0.45], basisY = g.rotation.y;
+  let sikteMål = 0, sikte = 0; // 0 = fra hofta, 1 = siktet inn (våpenet midt foran øyet)
   return {
     get aktiv() { return aktiv; },
     settAktiv(a) { aktiv = a; },
-    byttModell(nyeValg) { kamera.remove(g); g = lagVåpenModell(nyeValg, grep); plass = nyeValg.plass || [0.28, -0.25, -0.45]; kamera.add(g); },
+    byttModell(nyeValg) { kamera.remove(g); g = lagVåpenModell(nyeValg, grep); plass = nyeValg.plass || [0.28, -0.25, -0.45]; basisY = g.rotation.y; kamera.add(g); },
+    sikt(på) { sikteMål = på ? 1 : 0; },
+    get siktet() { return sikte > 0.8; },
     skyt(kraft = 1) { rekyl = 1; styrke = kraft; blinkTid = 0.05; },
     lad(på) { lading = på ? 1 : 0; }, // senker våpenet mens det lades
     stikk() { stikkTid = 0.35; },
@@ -32,14 +35,17 @@ export function lagVapen(kamera, valg = {}) {
       const { blink, munning } = g.userData;
       blink.visible = blinkTid > 0;
       munning.intensity = blinkTid > 0 ? 8 : 0;
-      const sving = beveger ? Math.sin(t * 9) * 0.015 : 0;
+      sikte += (sikteMål - sikte) * Math.min(1, dt * 14);
+      const sving = (beveger ? Math.sin(t * 9) * 0.015 : 0) * (1 - sikte * 0.8);
       // Kniven vises når den er valgt, eller under et raskt stikk (F)
       const knivVises = synlig && (aktiv === 'kniv' || stikkTid > 0);
       g.visible = synlig && aktiv === 'våpen' && stikkTid <= 0;
       kniv.visible = knivVises;
       const ned = lading ? 0.12 : 0;
-      g.position.set(plass[0] + sving, plass[1] + Math.abs(sving) * 0.6 - ned, plass[2] + rekyl * 0.08 * styrke);
-      g.rotation.x = rekyl * 0.15 * styrke - ned * 3;
+      const lerp = (a, b) => a + (b - a) * sikte;
+      g.position.set(lerp(plass[0], 0) + sving, lerp(plass[1], -0.085) + Math.abs(sving) * 0.6 - ned, lerp(plass[2], plass[2] - 0.06) + rekyl * 0.08 * styrke * (1 - sikte * 0.5));
+      g.rotation.x = (rekyl * 0.15 * styrke) * (1 - sikte * 0.6) - ned * 3;
+      g.rotation.y = lerp(basisY, 0);
       const ut = stikkTid > 0 ? Math.sin((1 - stikkTid / 0.35) * Math.PI) : 0;
       kniv.position.set(0.22 - ut * 0.14 + sving, -0.24 + ut * 0.06 + Math.abs(sving) * 0.6, -0.38 - ut * 0.35);
       kniv.rotation.set(-0.2, 0.35 - ut * 0.35, -0.5);

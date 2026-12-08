@@ -37,16 +37,17 @@ export function lagBlink(scene, radius = 0.6) {
       g.position.copy(basis).addScaledVector(side, Math.sin(t * fart) * utslag);
       lys.target.position.set(g.position.x, g.position.y + 1.6, g.position.z);
     },
-    // Returnerer true ved treff og setter et kulehull
+    // Returnerer poeng ved treff (10 innerst … 1 ytterst, 10 ringer), 0 ved bom, og setter et kulehull
     treff(ray) {
       g.updateMatrixWorld(true);
       const t = ray.intersectObject(skive)[0];
-      if (!t) return false;
+      if (!t) return 0;
       const h = new THREE.Mesh(new THREE.CircleGeometry(0.025, 10), new THREE.MeshBasicMaterial({ color: 0x111111 }));
       h.position.copy(skive.worldToLocal(t.point.clone())).setZ(0.002);
+      const poeng = Math.max(1, 10 - Math.floor((Math.hypot(h.position.x, h.position.y) / radius) * 10));
       skive.add(h);
       hull.push(h);
-      return true;
+      return poeng;
     },
     fjern() { scene.remove(g, lys, lys.target); },
   };

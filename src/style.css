@@ -149,3 +149,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes dodblink { 0% { transform: scale(1.5); color: #fff; } 100% { transform: scale(1); } }
 .coop .status { color: var(--gull); letter-spacing: 2px; } .coop .feil { color: var(--rod); } .coop .kode { text-transform: uppercase; letter-spacing: 6px; width: 120px; text-align: center; }
 .coop-lobby { height: 100%; overflow: auto; background: radial-gradient(ellipse at 70% 20%, #12241f 0%, #07090a 60%), var(--bg); }
+.cs-prikk { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 3px #000; }
+.blink-poeng { color: var(--aksent); font-size: 16px; margin-top: 4px; }
