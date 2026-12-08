@@ -17,6 +17,8 @@ export const BOSSER = [
   { navn: 'Obersten', farge: 0x3a2a4a, skala: 2.2 },
   { navn: 'Kjempen', farge: 0x2a2a2a, skala: 2.5 },
 ];
+// Bossen i krypta under Tempelet (vekkes ved alteret)
+export const TEMPELBOSS = { navn: 'Tempelvokteren', farge: 0x1a1a1a, skala: 3.2 };
 
 export function lagSoldat(boss = null) {
   const g = new THREE.Group();

@@ -36,7 +36,7 @@ export function byggKart(scene) {
   const mellom = (a, b) => a + tilf() * (b - a);
   const hindringer = [], treffbare = [], vann = [], stiger = [], opptatt = [];
   const veggKjøp = [], ammo = [], animer = [], planter = [];
-  let radio = null, signal = null;
+  let radio = null, signal = null, tempelDør = null;
 
   // ---------- Materialer ----------
   const matCache = {};
@@ -325,7 +325,8 @@ export function byggKart(scene) {
     // Trappepyramide: trinn på 0,3 m kan gås opp
     for (let i = 0; i < 6; i++) S.boks(0, i * 0.3, 0, 16 - i * 2.4, 0.3, 16 - i * 2.4, St);
     S.boks(0, 1.8, 0, 3.4, 3, 3.4, St);
-    S.boks(0, 1.8, 1.71, 1.4, 2.2, 0.05, MØRK, { kollisjon: false });
+    S.boks(0, 1.8, 1.71, 1.4, 2.2, 0.05, MØRK, { kollisjon: false }); // døra ned til krypta
+    tempelDør = new THREE.Vector3(x, 1.8, z + 2.3);
     for (const [a, b] of [[-7, 9], [7, 9], [-7, -9], [7, -9]]) { S.boks(a, 0, b, 1.2, 2.6, 1.2, St); S.boks(a, 2.6, b, 1.6, 0.3, 1.6, St); }
     reserver(x, z, 12);
   }
@@ -390,7 +391,7 @@ export function byggKart(scene) {
   {
     const [cx, cz] = [SONE, SONE];
     trailer(cx - 6, cz - 8, 0, 'sniper');
-    trailer(cx + 10, cz + 4, 1);
+    trailer(cx + 10, cz + 4, 1, 'armbrost');
     trailer(cx - 18, cz + 14, 0);
     jeep(cx + 4, cz - 22, 0, 0.6); jeep(cx - 20, cz - 4, 1, -0.4); jeep(cx + 20, cz - 12, 0, 1.2); jeep(cx + 18, cz + 22, 1, 0.2); jeep(cx - 4, cz + 18, 0, -0.9);
     lastebil(cx + 22, cz - 26, 0);
@@ -522,6 +523,12 @@ export function byggKart(scene) {
     sperringer.push({ a, b, x, z, loddrett, gruppe, vegg, hindring, skilter });
   }
 
+  // Ingenting står her (r = avstand som må være fri), og det er innenfor kartet
+  function fritt(x, z, r = 0.6) {
+    if (Math.abs(x) > HALV - 1 || Math.abs(z) > HALV - 1) return false;
+    return !hindringer.some((h) => Math.abs(x - h.x) < h.hx + r && Math.abs(z - h.z) < h.hz + r && h.bunn < 1.8);
+  }
+
   function oppdaterSkilt(pris) {
     for (const s of sperringer) {
       const låst = !åpne.has(s.a) ? s.a : !åpne.has(s.b) ? s.b : null;
@@ -533,7 +540,8 @@ export function byggKart(scene) {
 
   return {
     hindringer, treffbare, vann, stiger, veggKjøp, ammo,
-    get radio() { return radio; }, get signal() { return signal; },
+    get radio() { return radio; }, get signal() { return signal; }, tempelDør,
+    skilt,
     åpne,
     // Sperringen spilleren står ved (og hvilken sone den åpner), eller null
     sperringVed(p) {
@@ -564,11 +572,8 @@ export function byggKart(scene) {
       return 1;
     },
     // Ledig punkt på bakken (ikke inni noe), innenfor en åpen sone
-    ledigPunkt(x, z) {
-      if (!åpne.has(soneVed(x, z))) return false;
-      if (Math.abs(x) > HALV - 1 || Math.abs(z) > HALV - 1) return false;
-      return !hindringer.some((h) => Math.abs(x - h.x) < h.hx + 0.6 && Math.abs(z - h.z) < h.hz + 0.6 && h.bunn < 1.8);
-    },
+    ledigPunkt(x, z) { return åpne.has(soneVed(x, z)) && fritt(x, z); },
+    fritt,
     oppdater(t) { animer.forEach((f) => f(t)); vind.tid.value = t; vannMat.map.offset.set(t * 0.012, t * 0.005); },
   };
 }

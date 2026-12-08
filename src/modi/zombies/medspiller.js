@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lagModell } from './modeller.js';
+import { lagModell, lagSkjold } from './modeller.js';
 
 // Medspilleren i co-op: soldat i uniform med hjelm og våpen, navn over hodet.
 // Posisjonen kommer over nettet ca. 15 ganger i sekundet og glattes ut (interpolering).
@@ -51,7 +51,7 @@ export function lagMedspiller(scene, navn, { uniform: uFarge = 0x55603a, navnFar
       if (v !== våpenId) {
         if (våpen) armer.remove(våpen);
         våpenId = v;
-        våpen = v ? lagModell(v, false) : null;
+        våpen = v === 'skjold' ? lagSkjold() : v ? lagModell(v, false) : null;
         if (våpen) { våpen.scale.setScalar(1.3); våpen.position.set(0.05, -0.05, 0.45); våpen.rotation.y = Math.PI; armer.add(våpen); }
       }
     },

@@ -6,24 +6,33 @@ import { lagGnister } from '../../grafikk/effekter.js';
 import { lagreProfil } from '../../profil/profil.js';
 import { byggKart, soneVed, prisForSone, SONER, SONE, HALV } from './kart.js';
 import { lagDøgn } from './dognrytme.js';
-import { lagSoldat, reisSoldat, animerSoldat, blinkSoldat, animerDød, BOSSER } from './soldat.js';
+import { lagSoldat, reisSoldat, animerSoldat, blinkSoldat, animerDød, BOSSER, TEMPELBOSS } from './soldat.js';
 import { lagHud } from './hud.js';
 import { VÅPEN, VEKT } from './vapen.js';
-import { lagModell, PLASS } from './modeller.js';
+import { lagModell, PLASS, lagSkjold } from './modeller.js';
 import { lagHelikopter } from './helikopter.js';
 import { lagMedspiller } from './medspiller.js';
 import { settReis } from './soldat.js';
 import { SIKTE } from '../../spill/sikte.js';
+import { lagKiste, KISTE } from './kiste.js';
+import { byggKrypt } from './krypt.js';
+import { byggAutomater } from './automater.js';
 
 // Zombies i Vietnam. Du starter med pistol og kniv og tjener penger på drap.
 // Penger brukes på våpen som henger på veggene, ammo, UAV/helikopter (radio og nødbluss) og nye soner.
 // Bølgene er uendelige. Hver 10. bølge kommer en boss som gir ekstra penger og en fordel.
+// Du bærer opptil 3 våpen (1–3). Kista gir tilfeldige våpen. I krypta under Tempelet venter
+// Tempelvokteren (krever 100 drap), som gir skjoldet (4). Fordelsautomater står ved de første dørene.
 const PENGER_DRAP = 20, PENGER_HODESKUDD = 40; // hodeskudd-drap gir 40 totalt
 const AMMO_PRIS = 250, UAV_PRIS = 100, HELI_PRIS = 500, UAV_TID = 30, HELI_TID = 30;
 const XP_DRAP = 10, XP_BØLGE = 25;
 const MAKS_LEVENDE = 24;
 const KNIV = { rekkevidde: 2.1, lett: { skade: 45, tid: 0.45 }, tung: { skade: 95, tid: 0.85 } };
 const HELSE_IGJEN = { vent: 5, perSek: 10 }; // helsa kommer tilbake 5 s etter siste skade
+const BOWIE = { pris: 1500, skala: 1.5 }; // ett stikk dreper til bølge 30, to stikk til bølge 50, så tre
+const SKJOLD = { slag: 80, tid: 0.6, dytt: 1.5 }; // slag med skjoldet: skade, tid mellom slag, hvor langt de dyttes
+const TEMPEL = { krav: 100, småHvert: 3, maksSmå: 6, pause: 30 }; // drap som trengs, små zombier i krypta, pause etter seieren
+const NÆRMERE = { avstand: 40, min: 12, maks: 25 }; // når alt er åpent: zombier lenger unna enn 40 m kommer opp igjen 12–25 m unna
 
 const antallFor = (n) => Math.min(6 + 3 * n, 60);
 const fartFor = (n) => Math.min(1.3 + 0.1 * (n - 1), 4.2);
@@ -33,7 +42,7 @@ const erBoss = (n) => n % 10 === 0;
 const BELØNNINGER = [
   { id: 'dobbelthopp', navn: 'Dobbelthopp' },
   { id: 'lading', navn: 'Rask lading' },
-  { id: 'helse', navn: '150 helse' },
+  { id: 'helse', navn: '+50 helse' },
   { id: 'fart', navn: 'Rask løping' },
 ];
 
@@ -43,7 +52,7 @@ export const zombiesModus = {
   beskrivelse: 'Vietnam-jungelen. Tjen penger, kjøp våpen på veggene og lås opp kartet.',
   start,
   harTest: true, // Test-knapp i menyen
-  testTekst: 'Uendelig penger og ammo. Fly med 2× Mellomrom, 2×W = superfart.',
+  testTekst: 'Uendelig penger og ammo, skjold og alle fordeler åpne. Fly med 2× Mellomrom, 2×W = superfart.',
 };
 
 // nett (co-op): { rolle: 'vert' | 'gjest', send, på, vedLukket, lukk, medNavn }.
@@ -56,6 +65,11 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   const { scene, kamera } = motor;
   kamera.rotation.order = 'YXZ';
   const kart = byggKart(scene);
+  const krypt = byggKrypt(scene, kart);
+  const automater = byggAutomater(scene, kart);
+  const kiste = lagKiste(scene, kart); // etter automatene, så den ikke havner oppå dem
+  const kartGrenser = { minX: -HALV + 0.5, maxX: HALV - 0.5, minZ: -HALV + 0.5, maxZ: HALV - 0.5 };
+  const grenser = { ...kartGrenser }; // kryptas grenser når du er nede (settes hver frame)
   const døgn = lagDøgn(scene, kamera, motor.renderer);
   motor.vedRydd(() => døgn.rydd());
   const gnister = lagGnister(scene);
@@ -63,50 +77,68 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   const spiller = lagSpiller(motor, {
     start: new THREE.Vector3(0, 0, 10),
     omgivelser: () => ({ hindringer: kart.hindringer, vann: [], stiger: kart.stiger }),
-    grenser: { minX: -HALV + 0.5, maxX: HALV - 0.5, minZ: -HALV + 0.5, maxZ: HALV - 0.5 },
+    grenser,
     våpenValg: { lag: () => lagModell('pistol'), plass: PLASS.pistol },
     egneVåpentaster: true, kanKaste: false, kanFly: test,
   });
   const vapen = spiller.vapen;
   const hud = lagHud(rot, { test });
   const heli = lagHelikopter(scene);
+  // Skjoldet i hånda (tast 4)
+  const skjoldHånd = lagSkjold();
+  skjoldHånd.position.set(0.34, -0.4, -0.7); skjoldHånd.rotation.y = -0.4; skjoldHånd.scale.setScalar(0.65); skjoldHånd.visible = false;
+  kamera.add(skjoldHånd);
+  motor.vedRydd(() => kamera.remove(skjoldHånd));
 
   // ---------- Tilstand ----------
   const s = {
     hp: 100, maksHp: 100, sistSkadet: -99, penger: 0, tjent: 0, bølge: 0, drap: 0, hodeskudd: 0, xp: 0,
     zombier: [], døende: [], igjenÅSpawne: 0, nesteSpawn: 0, pauseTil: 0, fart: 1.3, over: false,
-    slot: 'pistol', primær: null, ammo: { pistol: { mag: VÅPEN.pistol.mag, reserve: VÅPEN.pistol.reserve } },
+    våpen: ['pistol', null, null], slot: 0, // slot: 0–2 (våpenplass) eller 'skjold'
+    ammo: { pistol: { mag: VÅPEN.pistol.mag, reserve: VÅPEN.pistol.reserve } },
+    skjold: false, nesteSlag: 0, bowie: false, kjøpt: new Set(), tapp: false, bosser20: false,
+    kisteBruk: 0, kisteGrense: 0, kisteMin: false, kisteSted: null,
+    lagDrap: 0, tempel: { aktiv: false, slått: false, boss: null, nesteSmå: 0 }, spawnPauseTil: 0, nesteNærmere: 0,
     nesteSkudd: 0, nesteStikk: 0, holder: false, spray: 0, sistSkudd: -9, ladesTil: 0, kikkert: false,
     punch: new THREE.Vector2(), // hvor mye rekylen har dratt kameraet (grader)
     uavTil: 0, heliTil: 0, fordeler: [], ladeFaktor: 1, fartBonus: 1, sone: '0,0', kjøpteSoner: 0, bossNr: 0,
     nede: false, // co-op: død spiller ligger nede til neste bølge
   };
   let t = 0;
-  if (test) s.penger = 999999; // testmodus: kjøp alt (betal() trekker ingenting)
+  if (test) { s.penger = 999999; s.skjold = true; s.bosser20 = true; } // GOD MODE: alt er gratis og åpent fra start
   if (location.search.includes('debug')) {
     window.__com = {
       s, kamera, spiller, kart, døgn, heli, skad: (z, n, h) => skad(z, n, h), spawn: (boss) => spawn(boss ? BOSSER[0] : null), gi: (p) => gi(p), tid: () => t,
-      giVåpen: (id) => { s.primær = id; s.ammo[id] = { mag: VÅPEN[id].mag, reserve: VÅPEN[id].reserve }; s.slot = ''; velg('primær'); },
+      giVåpen: (id) => taVåpen(id), kiste, krypt, automater, gåNed: () => gåNed(), gåOpp: () => gåOpp(), vekk: () => vekk(),
     };
   }
 
   // ---------- Våpen og bytte ----------
-  const aktivId = () => (s.slot === 'kniv' ? null : s.slot === 'pistol' ? 'pistol' : s.primær);
+  const aktivId = () => (s.slot === 'skjold' ? null : s.våpen[s.slot]);
   function velg(slot) {
-    if (s.over || (slot === 'primær' && !s.primær) || slot === s.slot) return;
+    if (s.over || slot === s.slot || (slot === 'skjold' ? !s.skjold : !s.våpen[slot])) return;
+    sikt(false);
     s.slot = slot;
     s.ladesTil = 0; vapen.lad(false);
-    sikt(false);
     s.spray = 0;
-    if (slot === 'kniv') vapen.settAktiv('kniv');
-    else {
-      const id = aktivId();
-      vapen.byttModell({ lag: () => lagModell(VÅPEN[id].modell), plass: PLASS[id] });
-      vapen.settAktiv('våpen');
-      s.nesteSkudd = t + 0.35; // tar fram våpenet
-    }
+    skjoldHånd.visible = slot === 'skjold';
+    if (slot === 'skjold') return vapen.settAktiv('skjold');
+    const id = aktivId();
+    vapen.byttModell({ lag: () => lagModell(VÅPEN[id].modell), plass: PLASS[id] });
+    vapen.settAktiv('våpen');
+    s.nesteSkudd = t + 0.35; // tar fram våpenet
   }
-  const slots = () => ['primær', 'pistol', 'kniv'].filter((x) => x !== 'primær' || s.primær);
+  const slots = () => [0, 1, 2].filter((i) => s.våpen[i]).concat(s.skjold ? ['skjold'] : []);
+  // Hvor et nytt våpen havner: første ledige plass, ellers byttes våpenet du holder (-1: du holder skjoldet)
+  const nyPlass = () => { const i = s.våpen.indexOf(null); return i >= 0 ? i : s.slot === 'skjold' ? -1 : s.slot; };
+  function taVåpen(id) {
+    const i = nyPlass();
+    if (i < 0) return;
+    if (s.våpen[i]) delete s.ammo[s.våpen[i]];
+    s.våpen[i] = id;
+    s.ammo[id] = { mag: VÅPEN[id].mag, reserve: VÅPEN[id].reserve };
+    s.slot = null; velg(i);
+  }
   // Sikte inn (hold høyreklikk): alle våpen zoomer og blir mer presise. Sniper får kikkert.
   function sikt(på) {
     const id = aktivId();
@@ -158,7 +190,8 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     s.spray++; s.sistSkudd = t;
     const spr = spredning(v);
     kamera.localToWorld(munning.set(0.18, -0.16, -0.7));
-    for (let k = 0; k < (v.hagl || 1); k++) {
+    const kuler = (v.hagl || 1) * (s.tapp ? 2 : 1); // Dobbeltskudd: to kuler for én
+    for (let k = 0; k < kuler; k++) {
       // Kula går dit mønsteret sier, minus det kameraet allerede er dratt opp, pluss tilfeldig spredning
       // Gjennom sniperkikkerten går kula nøyaktig der trådkorset er
       const iKikkert = s.kikkert && v.kikkert;
@@ -195,8 +228,18 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
       if (vegg) { slutt = vegg.point; gnister.utløs(vegg.point, 0xd8c49a); }
       else slutt = ray.ray.at(120, new THREE.Vector3());
     }
-    spor(munning, slutt);
-    if (nett && Math.random() < 0.6) nett.send('skudd', [munning.x, munning.y, munning.z, slutt.x, slutt.y, slutt.z].map((v) => +v.toFixed(2)));
+    if (v.eksplosjon && slutt.distanceTo(kamera.position) < 119) eksplosjon(slutt, v.eksplosjon, truffet, v.spor);
+    spor(munning, slutt, v.spor);
+    if (nett && Math.random() < 0.6) nett.send('skudd', [munning.x, munning.y, munning.z, slutt.x, slutt.y, slutt.z].map((v) => +v.toFixed(2)).concat(v.spor || []));
+  }
+  // Skade rundt treffpunktet (Ray gun, bazooka). Zombier som ble truffet direkte får ikke skade to ganger.
+  function eksplosjon(punkt, { radius, skade }, unntatt, farge = 0xffa040) {
+    gnister.utløs(punkt, farge); gnister.utløs(punkt, farge);
+    for (const z of [...s.zombier]) {
+      if (unntatt.has(z)) continue;
+      const d = Math.hypot(z.position.x - punkt.x, z.userData.y + z.scale.y - punkt.y, z.position.z - punkt.z);
+      if (d < radius) skad(z, skade * (1 - 0.5 * d / radius), false);
+    }
   }
   const zombieFor = (o) => { while (o && !s.zombier.includes(o)) o = o.parent; return o; };
   const erHode = (o, z) => { while (o && o !== z) { if (o === z.userData.hode) return true; o = o.parent; } return false; };
@@ -243,9 +286,40 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
       if (d < bestD && (dx * dir.x + dz * dir.z) / (Math.hypot(dx, dz) || 1) > 0.55 && Math.abs(z.userData.y - spiller.pos.y) < 1.8) { best = z; bestD = d; }
     }
     if (best) {
-      skad(best, k.skade, false);
+      // Bowie-kniven: ett stikk dreper til bølge 30, to til bølge 50, så tre. Bosser tåler mer.
+      const stikk = s.bølge < 30 ? 1 : s.bølge <= 50 ? 2 : 3;
+      const skade = !s.bowie ? k.skade : best.userData.boss ? 500 : hpFor(Math.max(1, s.bølge)) / stikk + 1;
+      skad(best, skade, false);
       gnister.utløs(best.position.clone().setY(best.userData.y + 1.2 * best.scale.y), 0x8a1a10);
     }
+  }
+
+  // ---------- Skjold ----------
+  // Slag med skjoldet (venstreklikk mens du holder det): skader og dytter alle foran deg
+  function slag() {
+    if (s.over || s.nede || !spiller.låst || t < s.nesteSlag) return;
+    s.nesteSlag = t + SKJOLD.tid;
+    const dir = spiller.fremover(); dir.y = 0; dir.normalize();
+    for (const z of [...s.zombier]) {
+      const dx = z.position.x - spiller.pos.x, dz = z.position.z - spiller.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 2.3 + (z.userData.boss ? 0.6 : 0) || (dx * dir.x + dz * dir.z) / d < 0.4 || Math.abs(z.userData.y - spiller.pos.y) > 1.8) continue;
+      if (!gjest && !z.userData.boss) { z.position.x += dir.x * SKJOLD.dytt; z.position.z += dir.z * SKJOLD.dytt; }
+      skad(z, SKJOLD.slag, false);
+    }
+  }
+  // Skjoldet tar alle angrep forfra når du holder det, og alle bakfra når det henger på ryggen
+  function blokkerer(z) {
+    if (!s.skjold) return false;
+    const f = spiller.fremover(); f.y = 0; f.normalize();
+    const dx = z.position.x - spiller.pos.x, dz = z.position.z - spiller.pos.z;
+    const foran = (dx * f.x + dz * f.z) / (Math.hypot(dx, dz) || 1);
+    return s.slot === 'skjold' ? foran > 0.3 : foran < -0.3;
+  }
+  function fåSkjold() {
+    if (s.skjold) return;
+    s.skjold = true;
+    s.fordeler.push('Skjold');
+    hud.melding('SKJOLDET ER DITT', 'Tast 4 holder det foran deg. På ryggen tar det alle angrep bakfra.', 5);
   }
 
   // ---------- Penger, skade og drap ----------
@@ -267,27 +341,30 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     if (hvem === 'meg') hud.treff(hode);
     if (z.userData.hp <= 0) drep(z, hode, hvem);
   }
+  const fjernZombie = (z) => { s.zombier = s.zombier.filter((q) => q !== z); s.døende.push(z); };
   function drep(z, hode, hvem = 'meg') {
-    s.zombier = s.zombier.filter((q) => q !== z);
-    s.døende.push(z);
-    if (vert && z.userData.boss) nett.send('boss', { nr: z.userData.bossNr });
-    if (hvem === 'gjest') { nett.send('drap', { hode, boss: z.userData.boss }); if (z.userData.boss) bossDrept(z.userData.bossNr); return; }
+    const u = z.userData;
+    fjernZombie(z);
+    s.lagDrap++; // alle drap, også medspillerens (alteret krever 100)
+    if (z === s.tempel.boss) tempelSeier();
+    else if (u.boss) { if (vert) nett.send('boss', { nr: u.bossNr }); bossDrept(u.bossNr); }
+    if (hvem === 'gjest') { nett.send('drap', { hode, boss: u.boss }); return; }
     s.drap++;
     if (hode) s.hodeskudd++;
     xp(XP_DRAP);
-    const våpen = aktivId() ? VÅPEN[aktivId()].navn : 'Kniv';
-    if (z.userData.boss) bossDrept(z.userData.bossNr);
-    else { gi(hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${våpen} ▸ Zombie`, hode); }
+    if (!u.boss) { gi(hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${våpenNavn()} ▸ Zombie`, hode); }
   }
+  const våpenNavn = () => (aktivId() ? VÅPEN[aktivId()].navn : s.slot === 'skjold' ? 'Skjold' : 'Kniv');
   function bossDrept(nr) { // i co-op får begge spillerne belønningen
     const b = BELØNNINGER[nr - 1];
+    if (nr >= 2) s.bosser20 = true; // Dobbeltskudd kan kjøpes
     gi(500 * nr);
     hud.drap(`${BOSSER[(nr - 1) % BOSSER.length].navn} er nedkjempet`, false);
     if (b) {
       s.fordeler.push(b.navn);
       if (b.id === 'dobbelthopp') spiller.gi('dobbelthopp');
       if (b.id === 'lading') s.ladeFaktor = 0.7;
-      if (b.id === 'helse') { s.maksHp = 150; s.hp = 150; }
+      if (b.id === 'helse') { s.maksHp += 50; s.hp = s.maksHp; }
       if (b.id === 'fart') s.fartBonus = 1.12;
       hud.melding('BOSSEN ER DREPT', `+$${500 * nr} og ny fordel: ${b.navn}`, 4);
     } else hud.melding('BOSSEN ER DREPT', `+$${500 * nr}`, 3);
@@ -309,13 +386,25 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     } else hud.melding(`BØLGE ${s.bølge}`, døgn.erNatt ? 'Natta gjør dem raskere' : '', 3);
   }
 
+  // Står du i krypta, kommer zombiene rundt Tempelet
+  const påKartet = (p) => (krypt.erI(p) ? kart.tempelDør : p);
+  // Ledig punkt min–maks meter fra sp
+  function ringPunkt(sp, min, maks) {
+    for (let forsøk = 0; forsøk < 30; forsøk++) {
+      const a = Math.random() * Math.PI * 2, r = min + Math.random() * (maks - min);
+      const x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r;
+      if (kart.ledigPunkt(x, z)) return { x, z };
+    }
+    return null;
+  }
   function spawnPunkt() {
-    const sp = medspillerLever() && Math.random() < 0.5 ? medspiller.pos : spiller.pos; // co-op: rundt en av spillerne
+    const sp = påKartet(medspillerLever() && Math.random() < 0.5 ? medspiller.pos : spiller.pos); // co-op: rundt en av spillerne
     for (let forsøk = 0; forsøk < 40; forsøk++) {
       let x, z, fraKanten = false;
       if (Math.random() < 0.6) { // opp av bakken et stykke unna deg
-        const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 18;
-        x = sp.x + Math.cos(a) * r; z = sp.z + Math.sin(a) * r;
+        const p = ringPunkt(sp, 12, 30);
+        if (!p) continue;
+        ({ x, z } = p);
       } else { // ut av jungelen i kanten av kartet
         const kant = [...kart.åpne].map((id) => id.split(',').map(Number)).filter(([i, j]) => Math.abs(i) === 1 || Math.abs(j) === 1);
         if (!kant.length) continue;
@@ -332,18 +421,34 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     return null;
   }
   let nesteId = 1;
-  function spawn(boss = null) {
-    const p = spawnPunkt();
-    if (!p) return false;
+  // punkt: fast sted (krypta), ellers et tilfeldig spawnpunkt. hp: egen helse (Tempelvokteren). Returnerer zombien.
+  function spawn(boss = null, { punkt = spawnPunkt(), hp = null } = {}) {
+    const p = punkt;
+    if (!p) return null;
     const z = lagSoldat(boss);
     z.position.set(p.x, 0, p.z);
     const u = z.userData;
-    const hp = boss ? hpFor(s.bølge) * 25 * (1 + 0.5 * (s.bossNr - 1)) : hpFor(s.bølge);
-    Object.assign(u, { id: nesteId++, bossIdx: boss ? BOSSER.indexOf(boss) : -1, hp, maxHp: hp, boss: !!boss, bossNr: s.bossNr, fartMod: boss ? 0.85 + 0.05 * s.bossNr : 0.9 + Math.random() * 0.2, sjekk: t + 1, sjekkPos: new THREE.Vector2(p.x, p.z), omvei: 0, side: 1 });
+    hp ??= boss ? hpFor(s.bølge) * 25 * (1 + 0.5 * (s.bossNr - 1)) : hpFor(s.bølge);
+    const bossIdx = boss === TEMPELBOSS ? 99 : boss ? BOSSER.indexOf(boss) : -1; // 99: Tempelvokteren (co-op)
+    Object.assign(u, { id: nesteId++, bossIdx, hp, maxHp: hp, boss: !!boss, bossNr: s.bossNr, fartMod: boss ? 0.85 + 0.05 * s.bossNr : 0.9 + Math.random() * 0.2, sjekk: t + 1, sjekkPos: new THREE.Vector2(p.x, p.z), omvei: 0, side: 1 });
     if (p.fraKanten) reisSoldat(z, 99); // fra kanten går de rett inn
     scene.add(z);
     s.zombier.push(z);
-    return true;
+    return z;
+  }
+  // Når alle soner er åpne: zombier langt unna synker og kommer opp igjen nær nærmeste spiller
+  function hentNærmere() {
+    if (kart.åpne.size < Object.keys(SONER).length) return;
+    for (const z of s.zombier) {
+      const u = z.userData;
+      if (u.boss || u.reis < 1 || krypt.erI(z.position)) continue;
+      const m = målFor(z).pos;
+      if (Math.hypot(m.x - z.position.x, m.z - z.position.z) < NÆRMERE.avstand) continue;
+      const p = ringPunkt(m, NÆRMERE.min, NÆRMERE.maks);
+      if (!p) continue;
+      z.position.set(p.x, 0, p.z); u.y = 0; u.vy = 0; u.reis = 0; u.sjekkPos.set(p.x, p.z);
+      reisSoldat(z, 0);
+    }
   }
 
   // ---------- Zombienes bevegelse ----------
@@ -356,7 +461,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   }
   function flyttZombie(z, dt) {
     const u = z.userData, p = z.position;
-    const { pos: sp, støtte } = målFor(z);
+    const { pos: sp, støtte, port } = målFor(z);
     const r = 0.35 * z.scale.x;
     let klatrer = false;
     // Mål: spilleren, eller stigen opp til der spilleren står
@@ -387,8 +492,14 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     const b = bakkeUnder(p.x, p.z, u.y);
     if (!klatrer && u.y > b) { u.vy -= 18 * dt; u.y = Math.max(b, u.y + u.vy * dt); } else u.vy = 0;
     if (u.y < b) u.y = b;
-    p.x = THREE.MathUtils.clamp(p.x, -HALV + 0.5, HALV - 0.5);
-    p.z = THREE.MathUtils.clamp(p.z, -HALV + 0.5, HALV - 0.5);
+    const gr = krypt.erI(p) ? krypt.grenser : kartGrenser;
+    p.x = THREE.MathUtils.clamp(p.x, gr.minX, gr.maxX);
+    p.z = THREE.MathUtils.clamp(p.z, gr.minZ, gr.maxZ);
+    // Ved døra/trappa: gå ned i (eller opp av) krypta – ikke under bosskampen
+    if (port && d < 1.5 && !krypt.låst) {
+      const til = krypt.erI(p) ? kart.tempelDør : krypt.ned;
+      p.set(til.x, til.y, til.z + (til === krypt.ned ? 0 : 0.6)); u.y = til.y; u.vy = 0;
+    }
     p.y = u.y;
     z.rotation.y = Math.atan2(dx, dz);
     // Står den fast? Gå litt til siden en stund.
@@ -400,15 +511,59 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     return fart;
   }
 
+  // ---------- Krypta og Tempelvokteren ----------
+  function gåNed() { spiller.teleporter(krypt.ned, 0); hud.melding('KRYPTA', 'Alteret vekker Tempelvokteren', 2.5); }
+  function gåOpp() { spiller.teleporter(new THREE.Vector3(kart.tempelDør.x, kart.tempelDør.y, kart.tempelDør.z + 0.8), 0); }
+  // Alteret: alle spillerne er nede, og laget har minst 100 drap (ikke i GOD MODE)
+  function vekk() {
+    if (s.tempel.aktiv || s.tempel.slått) return;
+    s.tempel.aktiv = true; s.tempel.nesteSmå = t + TEMPEL.småHvert;
+    krypt.sperr(true);
+    s.tempel.boss = spawn(TEMPELBOSS, { punkt: krypt.boss, hp: Math.max(8000, hpFor(s.bølge) * 60) });
+    hud.melding('TEMPELVOKTEREN VÅKNER', 'Krypta er sperret til den er drept', 4);
+  }
+  function tempelSeier() {
+    s.tempel.aktiv = false; s.tempel.slått = true; s.tempel.boss = null;
+    krypt.sperr(false);
+    // De små i krypta faller. Zombiene på kartet kommer tilbake om 30 s, så dere rekker å komme dere ut.
+    for (const z of [...s.zombier]) { if (!krypt.erI(z.position)) s.igjenÅSpawne++; fjernZombie(z); }
+    s.spawnPauseTil = t + TEMPEL.pause;
+    if (vert) nett.send('tempel', 1);
+    hud.melding('TEMPELVOKTEREN ER BESEIRET', 'Zombiene kommer tilbake om 30 sekunder', 4);
+    fåSkjold();
+  }
+  // Kista flyr til en annen sone etter 5–8 kjøp (verten/alene bestemmer hvor)
+  const nyKisteGrense = () => KISTE.minKjøp + Math.floor(Math.random() * (KISTE.maksKjøp - KISTE.minKjøp + 1));
+  if (!gjest) { s.kisteSted = kiste.flyttTil(kiste.tilfeldigSone()); s.kisteGrense = nyKisteGrense(); }
+  function flyttKiste() {
+    s.kisteBruk = 0; s.kisteGrense = nyKisteGrense();
+    kiste.flyBort(() => { s.kisteSted = kiste.flyttTil(kiste.tilfeldigSone(kiste.sone)); });
+    hud.melding('KISTA FLYR BORT', 'Se etter lysstrålen', 2.5);
+  }
+  // Fordelsautomatene
+  function fordel(a) {
+    s.kjøpt.add(a.id);
+    s.fordeler.push(a.navn);
+    if (a.id === 'sprint') spiller.gi('sprint');
+    if (a.id === 'liv') { s.maksHp *= 2; s.hp = s.maksHp; }
+    if (a.id === 'tapp') s.tapp = true;
+    hud.melding(a.navn.toUpperCase(), a.tekst, 2.5);
+  }
+
   // ---------- Co-op ----------
   const medspiller = nett ? lagMedspiller(scene, nett.medNavn) : null;
   const annen = { nede: false, støtte: null, tilkoblet: !!nett };
   const medspillerLever = () => !!(nett && annen.tilkoblet && medspiller.synlig && !annen.nede);
-  // Zombien går mot nærmeste spiller som lever
+  // Zombien går mot nærmeste spiller som lever. Er spilleren i krypta og zombien ikke (eller omvendt),
+  // går den til døra i Tempelet (eller trappa opp) først.
+  function veiTil(z, mål) {
+    const inne = krypt.erI(z.position);
+    return inne === krypt.erI(mål.pos) ? mål : { pos: inne ? krypt.opp : kart.tempelDør, støtte: null, port: true };
+  }
   function målFor(z) {
-    const meg = { pos: spiller.pos, støtte: spiller.tilstand.støtte };
+    const meg = veiTil(z, { pos: spiller.pos, støtte: spiller.tilstand.støtte });
     if (!medspillerLever()) return meg;
-    const venn = { pos: medspiller.pos, støtte: annen.støtte };
+    const venn = veiTil(z, { pos: medspiller.pos, støtte: annen.støtte });
     if (s.nede) return venn;
     const p = z.position;
     return Math.hypot(venn.pos.x - p.x, venn.pos.z - p.z) < Math.hypot(meg.pos.x - p.x, meg.pos.z - p.z) ? venn : meg;
@@ -416,8 +571,10 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   function skadMeg(z, dt) {
     if (s.nede) return;
     const u = z.userData, sp = spiller.pos;
-    if (Math.hypot(sp.x - z.position.x, sp.z - z.position.z) < (u.boss ? 1.9 : 1.15) && Math.abs(sp.y - u.y) < 1.7) {
-      s.hp -= (u.boss ? 35 : 14) * dt;
+    const tempelboss = u.bossIdx === 99;
+    if (Math.hypot(sp.x - z.position.x, sp.z - z.position.z) < (tempelboss ? 2.6 : u.boss ? 1.9 : 1.15) && Math.abs(sp.y - u.y) < 1.7) {
+      if (blokkerer(z)) return;
+      s.hp -= (tempelboss ? 50 : u.boss ? 35 : 14) * dt;
       s.sistSkadet = t;
       hud.skadet();
     }
@@ -433,20 +590,24 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     if (t < sendTil) return;
     sendTil = t + 1 / 15;
     const p = spiller.pos, a = spiller.tilstand.støtte?.adkomst;
-    nett.send('pos', { p: [p.x, p.y, p.z, kamera.rotation.y, kamera.rotation.x].map((v) => +v.toFixed(3)), v: aktivId(), nede: s.nede, a: a ? { x: a.x, z: a.z } : null });
+    nett.send('pos', { p: [p.x, p.y, p.z, kamera.rotation.y, kamera.rotation.x].map((v) => +v.toFixed(3)), v: aktivId() || (s.slot === 'skjold' ? 'skjold' : null), nede: s.nede, a: a ? { x: a.x, z: a.z } : null });
     if (vert) {
       const r = (v) => +v.toFixed(2);
       nett.send('tilstand', {
         z: s.zombier.map((z) => [z.userData.id, r(z.position.x), r(z.position.y), r(z.position.z), r(z.rotation.y), r(z.userData.reis), z.userData.bossIdx]),
         b: s.bølge, i: s.igjenÅSpawne, d: +døgn.tid.toFixed(1), k: s.kjøpteSoner, å: [...kart.åpne],
         h: heli.aktiv ? [r(heli.posisjon.x), r(heli.posisjon.y), r(heli.posisjon.z), r(heli.rotY), heli.skyter ? 1 : 0, r(Math.max(0, s.heliTil - t))] : null,
+        ki: s.kisteSted, kr: [krypt.låst ? 1 : 0, s.tempel.slått ? 1 : 0, s.lagDrap],
       });
     }
   }
   if (nett) {
     nett.på('pos', (d) => { medspiller.sett(d.p, d.v, d.nede); annen.nede = d.nede; annen.støtte = d.a ? { adkomst: d.a } : null; });
-    nett.på('skudd', (d) => spor(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])));
+    nett.på('skudd', (d) => spor(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5]), d[6]));
     nett.på('boss', (d) => bossDrept(d.nr));
+    // Kista: den andre kjøpte (vises rulle her også, men bare kjøperen kan ta våpenet)
+    nett.på('kiste', (r) => { kiste.åpne([], r); s.kisteMin = false; if (vert) s.kisteBruk++; });
+    nett.på('kisteTatt', () => kiste.lukk());
     nett.vedLukket(() => {
       annen.tilkoblet = false;
       medspiller.fjern();
@@ -461,6 +622,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
       s.kjøpteSoner++; kart.åpneSone(id, prisForSone(s.kjøpteSoner));
       hud.melding(SONER[id].navn.toUpperCase(), `${nett.medNavn} åpnet et nytt område`, 2.5);
     });
+    nett.på('alter', () => { if (s.tempel.slått || s.tempel.aktiv || (!test && s.lagDrap < TEMPEL.krav) || !krypt.erI(spiller.pos)) return; vekk(); });
     nett.på('heli', () => { if (s.heliTil <= t) { s.heliTil = t + HELI_TID; heli.start(spiller.pos); hud.melding('HELIKOPTER PÅ VEI', `${nett.medNavn} tilkalte det`, 2); } });
   }
   if (gjest) {
@@ -471,7 +633,8 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
         finnes.add(id);
         let z = gjestZ.get(id);
         if (!z) {
-          z = lagSoldat(bi >= 0 ? BOSSER[bi] : null);
+          z = lagSoldat(bi === 99 ? TEMPELBOSS : bi >= 0 ? BOSSER[bi] : null);
+          z.userData.bossIdx = bi;
           Object.assign(z.userData, { id, boss: bi >= 0, mål: new THREE.Vector3(x, y, zz) });
           z.position.set(x, y, zz);
           scene.add(z); s.zombier.push(z); gjestZ.set(id, z);
@@ -493,11 +656,19 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
       for (const id of d.å) if (!kart.åpne.has(id)) kart.åpneSone(id, prisForSone(d.k));
       heli.vis(d.h);
       s.heliTil = d.h ? t + d.h[5] : 0;
+      if (d.ki && d.ki.join() !== s.kisteSted?.join()) { // kista er flyttet
+        const [x, z, v] = s.kisteSted = d.ki;
+        if (kiste.tilstand === 'borte') kiste.sett(x, z, v);
+        else { kiste.flyBort(() => kiste.sett(x, z, v)); hud.melding('KISTA FLYR BORT', 'Se etter lysstrålen', 2.5); }
+      }
+      if (!!d.kr[0] !== krypt.låst) krypt.sperr(!!d.kr[0]);
+      s.tempel.slått = !!d.kr[1]; s.lagDrap = d.kr[2];
     });
+    nett.på('tempel', () => fåSkjold());
     nett.på('drap', (d) => {
       s.drap++; if (d.hode) s.hodeskudd++;
       xp(XP_DRAP);
-      if (!d.boss) { gi(d.hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${aktivId() ? VÅPEN[aktivId()].navn : 'Kniv'} ▸ Zombie`, d.hode); }
+      if (!d.boss) { gi(d.hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${våpenNavn()} ▸ Zombie`, d.hode); }
     });
     nett.på('slutt', () => slutt());
   }
@@ -507,17 +678,55 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   function kjøpHer() {
     const sp = spiller.pos;
     const nær = (q, r) => Math.hypot(q.x - sp.x, q.z - sp.z) < r;
+    const ingen = (tekst, under = '') => ({ tekst, under, pris: 0, gjør: null });
+    // Nytt våpen: hvilken plass det havner på
+    const bytte = () => { const i = nyPlass(); return i < 0 ? 'Ta fram våpenet du vil bytte ut (1–3)' : s.våpen[i] ? `Bytter ut ${VÅPEN[s.våpen[i]].navn} – bytt våpen for å velge` : ''; };
+    // Krypta
+    if (krypt.erI(sp)) {
+      if (nær(krypt.opp, 2)) return krypt.låst ? ingen('Trappa er sperret', 'Drep Tempelvokteren først') : { tekst: 'E – Gå opp', pris: 0, gjør: gåOpp };
+      if (nær(krypt.alter, 2.6)) {
+        if (s.tempel.slått) return ingen('Tempelvokteren er beseiret');
+        if (s.tempel.aktiv || krypt.låst) return ingen('Tempelvokteren er våken');
+        if (!test && s.lagDrap < TEMPEL.krav) return ingen(`Alteret krever ${TEMPEL.krav} drap`, `Dere har ${s.lagDrap}`);
+        if (medspillerLever() && !krypt.erI(medspiller.pos)) return ingen('Alle spillerne må være i krypta');
+        return { tekst: 'E – Vekk Tempelvokteren', pris: 0, under: 'Krypta sperres til den er drept', gjør: () => (gjest ? nett.send('alter', 1) : vekk()) };
+      }
+      if (nær(krypt.bowie, 2.2)) {
+        if (s.bowie) return ingen('Du har Bowie-kniven');
+        return { tekst: 'E – Kjøp Bowie-kniv', pris: BOWIE.pris, under: 'Ett stikk dreper til bølge 30, to til bølge 50 (F)', gjør: () => { s.bowie = true; vapen.knivSkala(BOWIE.skala); s.fordeler.push('Bowie-kniv'); hud.melding('BOWIE-KNIV', 'Stikk med F', 2); } };
+      }
+      return null;
+    }
+    if (kart.tempelDør && nær(kart.tempelDør, 1.8) && Math.abs(sp.y - kart.tempelDør.y) < 1.2) {
+      return krypt.låst ? ingen('Krypta er sperret', 'Bosskampen pågår') : { tekst: 'E – Gå ned i krypta', pris: 0, gjør: gåNed };
+    }
+    // Kista
+    if (kiste.tilstand !== 'borte' && nær(kiste.pos, 2.4)) {
+      if (kiste.tilstand === 'klar') return {
+        tekst: 'E – Åpne kista', pris: KISTE.pris, under: 'Et tilfeldig våpen',
+        gjør: () => { const r = kiste.åpne(s.våpen.filter(Boolean)); s.kisteMin = true; if (nett) nett.send('kiste', r); if (!gjest) s.kisteBruk++; },
+      };
+      if (kiste.tilstand === 'ferdig' && s.kisteMin) {
+        const id = kiste.resultat;
+        return { tekst: `E – Ta ${VÅPEN[id].navn}`, pris: 0, under: bytte(), gjør: nyPlass() < 0 ? null : () => { taVåpen(id); kiste.lukk(); if (nett) nett.send('kisteTatt', 1); } };
+      }
+      return ingen(kiste.tilstand === 'flyr' ? 'Kista flyr bort …' : kiste.tilstand === 'ruller' ? 'Kista ruller …' : `Våpenet er til ${nett?.medNavn}`);
+    }
+    // Fordelsautomater
+    for (const a of automater) {
+      if (!nær(a.pos, 2.2)) continue;
+      if (s.kjøpt.has(a.id)) return ingen(`${a.navn} er kjøpt`);
+      if (a.krav && !s.bosser20) return ingen(`${a.navn} er låst`, a.krav);
+      return { tekst: `E – Kjøp ${a.navn}`, pris: a.pris, under: a.tekst, gjør: () => fordel(a) };
+    }
     for (const v of kart.veggKjøp) {
       if (!nær(v.pos, 2.4) || Math.abs(sp.y + 1.5 - v.pos.y) > 2.2) continue;
       const w = VÅPEN[v.id];
-      if (s.primær === v.id) {
+      if (s.våpen.includes(v.id)) {
         const pris = Math.round(w.pris / 2);
         return { tekst: `E – Ammo til ${w.navn}`, pris, gjør: () => { s.ammo[v.id] = { mag: w.mag, reserve: w.reserve }; hud.melding('AMMO', `${w.navn} er fylt opp`, 1.2); } };
       }
-      return {
-        tekst: `E – Kjøp ${w.navn}`, pris: w.pris, under: s.primær ? `Bytter ut ${VÅPEN[s.primær].navn}` : '',
-        gjør: () => { s.primær = v.id; s.ammo[v.id] = { mag: w.mag, reserve: w.reserve }; s.slot = ''; velg('primær'); },
-      };
+      return { tekst: `E – Kjøp ${w.navn}`, pris: w.pris, under: bytte(), gjør: nyPlass() < 0 ? null : () => taVåpen(v.id) };
     }
     for (const a of kart.ammo) if (nær(a, 2.6)) return {
       tekst: 'E – Fyll all ammo', pris: AMMO_PRIS,
@@ -551,9 +760,10 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   motor.lytt(window, 'keydown', (e) => {
     if (pause.på || e.repeat || !spiller.låst) return;
     if (e.code === 'KeyR') lad();
-    if (e.code === 'Digit1') velg('primær');
-    if (e.code === 'Digit2') velg('pistol');
-    if (e.code === 'Digit3') velg('kniv');
+    if (e.code === 'Digit1') velg(0);
+    if (e.code === 'Digit2') velg(1);
+    if (e.code === 'Digit3') velg(2);
+    if (e.code === 'Digit4') velg('skjold');
     if (e.code === 'KeyF' || e.code === 'KeyV') stikk(true);
     if (e.code === 'KeyE') {
       const k = kjøpHer();
@@ -567,9 +777,9 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
   });
   motor.lytt(window, 'mousedown', (e) => {
     if (!spiller.låst) return;
-    if (e.button === 2) return aktivId() ? sikt(true) : stikk(true);
+    if (e.button === 2) return sikt(true);
     if (e.button !== 0) return;
-    if (s.slot === 'kniv') return stikk(false);
+    if (s.slot === 'skjold') return slag();
     s.holder = true; skyt();
   });
   motor.lytt(window, 'mouseup', (e) => { if (e.button === 0) s.holder = false; if (e.button === 2) sikt(false); });
@@ -583,6 +793,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     const id = aktivId();
     const sp = spiller.pos;
     spiller.tilstand.fartFaktor = (VEKT[id] || 1.05) * kart.fartFaktor(sp) * s.fartBonus * (s.kikkert ? 0.6 : 1);
+    Object.assign(grenser, krypt.erI(sp) ? krypt.grenser : kartGrenser);
     spiller.oppdater(dt, t, !s.nede);
     s.sone = soneVed(sp.x, sp.z);
     if (s.ladesTil && t >= s.ladesTil) ferdigLadet();
@@ -602,7 +813,7 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     // Bølger (bare verten/alene – gjesten får dem fra verten)
     if (!gjest) {
     if (s.bølge === 0 && t > 3) nyBølge();
-    if (s.igjenÅSpawne > 0 && t >= s.nesteSpawn && s.zombier.length < MAKS_LEVENDE) {
+    if (s.igjenÅSpawne > 0 && t >= s.nesteSpawn && t >= s.spawnPauseTil && s.zombier.length < MAKS_LEVENDE) {
       if (spawn()) s.igjenÅSpawne--;
       s.nesteSpawn = t + Math.max(0.5, 2.4 - s.bølge * 0.08);
     }
@@ -611,7 +822,17 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
       hud.melding(`BØLGE ${s.bølge} RYDDET`, 'Neste bølge om 8 sekunder', 3);
     }
     if (s.pauseTil && t >= s.pauseTil) { s.pauseTil = 0; nyBølge(); }
+    if (t >= s.nesteNærmere) { s.nesteNærmere = t + 1; hentNærmere(); }
+    // Bosskampen i krypta: små zombier kryper fram hele tiden
+    if (s.tempel.aktiv && t >= s.tempel.nesteSmå) {
+      s.tempel.nesteSmå = t + TEMPEL.småHvert;
+      if (s.zombier.filter((z) => krypt.erI(z.position)).length <= TEMPEL.maksSmå) spawn(null, { punkt: krypt.spawnPunkt() });
     }
+    if (kiste.tilstand === 'klar' && s.kisteBruk >= s.kisteGrense) flyttKiste();
+    }
+    kiste.oppdater(dt, t);
+    // Skjoldslag: skjoldet støtes fram
+    skjoldHånd.position.z = -0.7 - Math.sin(Math.max(0, s.nesteSlag - t) / SKJOLD.tid * Math.PI) * 0.3;
 
     // Zombiene
     for (const z of s.zombier) {
@@ -666,11 +887,9 @@ function start(rot, { profil, vedSlutt, test = false, nett = null }) {
     hud.oppdater({
       s, kamera, kart, døgn, zombier: s.zombier,
       våpen: w && { navn: w.navn, mag: s.ammo[id].mag, reserve: s.ammo[id].reserve, maks: w.mag },
-      slots: [
-        { tast: 1, navn: s.primær ? VÅPEN[s.primær].navn : 'Tomt', aktiv: s.slot === 'primær', tom: !s.primær },
-        { tast: 2, navn: 'Pistol', aktiv: s.slot === 'pistol' },
-        { tast: 3, navn: 'Kniv', aktiv: s.slot === 'kniv' },
-      ],
+      slots: s.våpen.map((v, i) => ({ tast: i + 1, navn: v ? VÅPEN[v].navn : 'Tomt', aktiv: s.slot === i, tom: !v }))
+        .concat(s.skjold ? [{ tast: 4, navn: 'Skjold', aktiv: s.slot === 'skjold' }] : []),
+      kiste: kiste.tilstand !== 'borte' ? kiste.pos : null, iKrypt: krypt.erI(sp),
       spredning: w ? spredning(w) + Math.hypot(s.punch.x, s.punch.y) * 0.3 : 1,
       uav: s.uavTil > t ? s.uavTil - t : 0,
       heli: s.heliTil > t ? { igjen: s.heliTil - t, pos: heli.posisjon } : null,

@@ -49,7 +49,7 @@ function start(rot, { profil, vedSlutt }) {
   $('.lag').onclick = () => {
     lås(true); $('.feil').textContent = '';
     status('Lager rom …');
-    lagRom((kode) => status(`Romkode: ${kode} – venter på medspiller …`)).then(klar, feil);
+    lagRom((kode) => status(`Romkode: ${kode} – venter på medspiller …`), (tekst) => ($('.feil').textContent = tekst)).then(klar, feil);
   };
   $('.med').onclick = () => {
     const kode = $('.kode').value.trim().toUpperCase();

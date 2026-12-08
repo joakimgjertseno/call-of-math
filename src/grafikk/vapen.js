@@ -36,6 +36,7 @@ export function lagVapen(kamera, valg = {}) {
     lad(på) { lading = på ? 1 : 0; }, // senker våpenet mens det lades
     stikk() { stikkTid = 0.35; },
     vis(på) { synlig = på; },
+    knivSkala(x) { kniv.scale.setScalar(x); }, // større kniv (Bowie i Zombies)
     fjern() { kamera.remove(ledd); kamera.remove(kniv); },
     oppdater(dt, t, beveger) {
       rekyl = Math.max(0, rekyl - dt * 8);

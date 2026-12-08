@@ -25,7 +25,7 @@ export function lagHud(rot, { test = false } = {}) {
     <div class="skadeblink"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
       <p class="kontroller">WASD gå · 2×W sprint · Shift kne · Mellomrom hopp · Mus sikt · Klikk skyt · Høyreklikk (hold) sikt inn · R lad<br>
-      1 hovedvåpen · 2 pistol · 3 kniv · musehjul bytt · F kniv · E kjøp/bruk · P pause${test ? '<br>GOD MODE: 2× Mellomrom = fly av/på · Mellomrom opp · Shift ned · 2×W = superfart' : ''}</p></div>
+      1–3 våpen · 4 skjold (klikk = slag) · musehjul bytt · F kniv · E kjøp/bruk · P pause${test ? '<br>GOD MODE: 2× Mellomrom = fly av/på · Mellomrom opp · Shift ned · 2×W = superfart' : ''}</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
   const $ = (q) => el.querySelector(q);
@@ -57,7 +57,7 @@ export function lagHud(rot, { test = false } = {}) {
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
 
     // Kalles hver frame
-    oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli, venn }) {
+    oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli, venn, kiste, iKrypt }) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
       if (sistPenger !== s.penger) { $('.cs-penger').textContent = test ? '$ ∞  GOD MODE' : `$${s.penger}`; sistPenger = s.penger; }
       $('.cs-bolge').textContent = `BØLGE ${s.bølge}`;
@@ -68,14 +68,14 @@ export function lagHud(rot, { test = false } = {}) {
       $('.hp-tall').textContent = Math.max(0, Math.ceil(s.hp));
       $('.cs-hpbar div').style.width = Math.max(0, (s.hp / s.maksHp) * 100) + '%';
       $('.cs-hp').classList.toggle('lav', s.hp < 35);
-      $('.cs-sone').textContent = SONER[s.sone]?.navn || '';
+      $('.cs-sone').textContent = iKrypt ? 'Krypta' : SONER[s.sone]?.navn || '';
       // Ammo
       if (våpen) {
         $('.cs-vnavn').textContent = våpen.navn;
         $('.mag').textContent = s.ladesTil ? '…' : våpen.mag;
         $('.res').textContent = `/ ${våpen.reserve}`;
         $('.mag').classList.toggle('tom', våpen.mag <= Math.ceil(våpen.maks * 0.2));
-      } else { $('.cs-vnavn').textContent = 'Kniv'; $('.mag').textContent = '–'; $('.res').textContent = ''; }
+      } else { $('.cs-vnavn').textContent = s.slot === 'skjold' ? 'Skjold' : 'Kniv'; $('.mag').textContent = '–'; $('.res').textContent = ''; }
       $('.cs-slots').innerHTML = slots.map((x) => `<div class="${x.aktiv ? 'aktiv' : ''}${x.tom ? ' tom' : ''}"><i>${x.tast}</i>${x.navn}</div>`).join('');
       $('.cs-fordeler').innerHTML = s.fordeler.map((f) => `<span>${f}</span>`).join('');
       // Sikte: mellomrommet vokser med spredningen
@@ -85,7 +85,7 @@ export function lagHud(rot, { test = false } = {}) {
       const nå = performance.now();
       feed = feed.filter((f) => f.til > nå);
       $('.cs-feed').innerHTML = feed.map((f) => `<div>${f.tekst}${f.hode ? ' <b>✸</b>' : ''}</div>`).join('');
-      tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn);
+      tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn, kiste);
     },
     slutt(s, ferdig) {
       const sl = $('.sluttskjerm');
@@ -99,7 +99,7 @@ export function lagHud(rot, { test = false } = {}) {
 }
 
 const dir = new THREE.Vector3();
-function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn) {
+function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn, kiste) {
   const W = RADAR, k = W / RADAR_M, p = kamera.position;
   kamera.getWorldDirection(dir);
   const vinkel = Math.atan2(dir.x, -dir.z); // radaren roterer med deg (fremover = opp)
@@ -132,6 +132,12 @@ function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn) {
   for (const a of kart.ammo) ikon(a, '#ffcc33', 'A');
   if (kart.radio) ikon(kart.radio, '#7fffd4', 'R');
   if (kart.signal) ikon(kart.signal, '#ff8a5c', 'H');
+  // Kista vises alltid: utenfor radaren står den i kanten, i retning av der den er
+  if (kiste) {
+    const dx = kiste.x - p.x, dz = kiste.z - p.z, d = Math.hypot(dx, dz), maks = RADAR_M / 2 - 4;
+    const f = d > maks ? maks / d : 1;
+    ikon({ x: p.x + dx * f, z: p.z + dz * f }, '#9fdcff', '?');
+  }
   // Zombier: nære alltid, alle med UAV
   for (const z of zombier) {
     const d = Math.hypot(z.position.x - p.x, z.position.z - p.z);

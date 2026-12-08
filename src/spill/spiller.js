@@ -216,7 +216,10 @@ export function lagSpiller(motor, valg = {}) {
     oppdater,
     plukkOpp,
     nærKastet,
-    gi(fordel) { if (fordel === 'dobbelthopp') s.dobbelthopp = true; },
+    gi(fordel) {
+      if (fordel === 'dobbelthopp') s.dobbelthopp = true;
+      if (fordel === 'sprint') F.sprint *= 1.5; // Zombies: fordelen «Rask sprint»
+    },
     giVåpen(nyeValg) {
       if (nyeValg) vapen.byttModell(nyeValg);
       if (kastet) { scene.remove(kastet.mesh); kastet = null; }

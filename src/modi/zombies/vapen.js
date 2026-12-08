@@ -33,11 +33,13 @@ export const VÅPEN = {
   ak: { navn: 'AK', pris: 1200, skade: 44, hode: 4, rpm: 600, auto: true, mag: 30, reserve: 90, ladetid: 2.5, spredning: 0.3, rekyl: mønster(30, { opp: 0.75, side: 0.55, tak: 10 }), modell: 'ak' },
   sniper: { navn: 'Sniper', pris: 1500, skade: 250, hode: 3, rpm: 42, auto: false, mag: 5, reserve: 25, ladetid: 3.6, spredning: 0.05, gjennomskudd: 3, kikkert: true, rekyl: mønster(5, { opp: 4, side: 0.2, tak: 1 }), modell: 'sniper' },
   lmg: { navn: 'Lett maskingevær', pris: 2000, skade: 38, hode: 3, rpm: 750, auto: true, mag: 100, reserve: 200, ladetid: 5.0, spredning: 0.5, rekyl: mønster(100, { opp: 0.5, side: 0.45, tak: 12 }), modell: 'lmg' },
-  // Brukes i GunGame (ikke på veggene i Zombies). eksplosjon: skade i en radius rundt treffpunktet
+  // Bazooka: bare i GunGame og fra kista. Armbrøst henger også på veggen i Zombies. eksplosjon: skade i en radius rundt treffpunktet
   bazooka: { navn: 'Bazooka', pris: 2500, skade: 200, hode: 1, rpm: 40, auto: false, mag: 1, reserve: 20, ladetid: 2.8, spredning: 0.3, eksplosjon: { radius: 4, skade: 110 }, rekyl: mønster(1), modell: 'bazooka' },
   armbrost: { navn: 'Armbrøst', pris: 1800, skade: 140, hode: 2, rpm: 50, auto: false, mag: 1, reserve: 30, ladetid: 1.6, spredning: 0.1, rekyl: mønster(1), modell: 'armbrost' },
+  // Bare fra kista i Zombies: grønne energikuler som eksploderer litt. Ammo bare på ammostasjonen.
+  raygun: { navn: 'Ray gun', pris: 0, skade: 350, hode: 1.5, rpm: 360, auto: false, mag: 20, reserve: 160, ladetid: 2.2, spredning: 0.25, eksplosjon: { radius: 2.5, skade: 300 }, spor: 0x66ff77, rekyl: mønster(20, { opp: 0.4, side: 0.1, tak: 3 }), modell: 'raygun' },
 };
 
 // Fart ganges med dette når du bærer våpenet (tunge våpen gjør deg tregere)
-export const VEKT = { pistol: 1, mp: 1, hagle: 0.95, m16: 0.93, ak: 0.92, sniper: 0.88, lmg: 0.82, bazooka: 0.85, armbrost: 0.95 };
+export const VEKT = { pistol: 1, mp: 1, hagle: 0.95, m16: 0.93, ak: 0.92, sniper: 0.88, lmg: 0.82, bazooka: 0.85, armbrost: 0.95, raygun: 1 };
 for (const [id, v] of Object.entries(VÅPEN)) v.id = id;

@@ -140,6 +140,21 @@ const MODELLER = {
     if (medHender) hender(b, 0.03, -0.3);
     munning(b, -0.42, 0.035);
   },
+  // Egen strålepistol i sci-fi-stil: rund kropp med kjøleringer og grønt lys
+  raygun(b, medHender) {
+    const { boks, rør } = b;
+    const glød = new THREE.MeshStandardMaterial({ color: 0x2a6a2a, emissive: 0x55ff66, emissiveIntensity: 1.2 });
+    rør(0.045, 0.22, M.grå, 0, 0.03, -0.1, 16); // kropp
+    for (const z of [-0.16, -0.12, -0.08]) rør(0.058, 0.012, M.svart, 0, 0.03, z, 16); // kjøleringer
+    rør(0.02, 0.12, glød, 0, 0.03, -0.26, 12); // løp som lyser
+    rør(0.032, 0.03, M.svart, 0, 0.03, -0.33, 12);
+    boks(0.03, 0.12, 0.05, M.polymer, 0, -0.06, -0.01, -0.25); // grep
+    boks(0.012, 0.02, 0.1, glød, 0, 0.08, -0.1); // lysende sikte
+    if (medHender) { boks(0.06, 0.08, 0.08, M.hanske, 0, -0.06, 0.0); boks(0.09, 0.09, 0.3, M.oliven, 0.02, -0.17, 0.1, 0.8); }
+    munning(b, -0.35, 0.03);
+    b.g.userData.blink.material.color.set(0x77ff88);
+    b.g.userData.munning.color.set(0x55ff66);
+  },
   lmg(b, medHender) {
     const { boks, rør } = b;
     boks(0.07, 0.1, 0.42, M.svart, 0, 0.0, -0.08);
@@ -167,5 +182,22 @@ export function lagModell(navn, medHender = true) {
 export const PLASS = {
   pistol: [0.17, -0.17, -0.45], mp: [0.2, -0.21, -0.4], hagle: [0.2, -0.21, -0.36], m16: [0.19, -0.2, -0.34],
   ak: [0.19, -0.2, -0.34], sniper: [0.19, -0.2, -0.38], lmg: [0.21, -0.21, -0.34],
-  bazooka: [0.2, -0.2, -0.3], armbrost: [0.19, -0.19, -0.36],
+  bazooka: [0.2, -0.2, -0.3], armbrost: [0.19, -0.19, -0.36], raygun: [0.17, -0.17, -0.42],
 };
+
+// Skjoldet (fra tempelbossen): metallplate med kant og emblem. Holdes foran deg (tast 4) eller bæres på ryggen.
+export function lagSkjold() {
+  const g = new THREE.Group();
+  const stål = new THREE.MeshStandardMaterial({ color: 0x6a6f74, roughness: 0.35, metalness: 0.8 });
+  const kant = new THREE.MeshStandardMaterial({ color: 0x8a6a2a, roughness: 0.4, metalness: 0.7 });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.04), stål);
+  g.add(plate);
+  for (const [w, h, x, y] of [[0.6, 0.05, 0, 0.38], [0.6, 0.05, 0, -0.38], [0.05, 0.8, 0.29, 0], [0.05, 0.8, -0.29, 0]]) {
+    const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), kant); k.position.set(x, y, 0); g.add(k);
+  }
+  const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 6).rotateX(Math.PI / 2), kant);
+  emblem.position.z = 0.03; g.add(emblem);
+  const vindu = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), M.glass); // titteluke
+  vindu.position.set(0, 0.22, 0.02); g.add(vindu);
+  return g;
+}

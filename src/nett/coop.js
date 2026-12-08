@@ -29,8 +29,17 @@ function innpakk(peer, kobling, rolle, kode) {
   };
 }
 
+// Følger med på den direkte koblingen: kalles med 'failed' hvis nettverkene ikke slipper den gjennom
+function vedIceFeil(kobling, fn) {
+  const pc = kobling.peerConnection;
+  if (!pc) return;
+  pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') fn(); });
+}
+const ICE_FEIL = 'Fant rommet, men nettverket slipper ikke gjennom koblingen mellom dere. Prøv at begge er på samme wifi, eller at én bruker mobildata/hotspot.';
+
 // Vert: lager rom og venter på gjesten. vedKode(kode) kalles når rommet er klart.
-export function lagRom(vedKode) {
+// vedFeil(tekst): en gjest prøvde å koble til, men det gikk ikke (rommet venter videre)
+export function lagRom(vedKode, vedFeil = () => {}) {
   return new Promise((ok, feil) => {
     const prøv = (forsøk) => {
       const kode = lagKode();
@@ -40,7 +49,11 @@ export function lagRom(vedKode) {
         if (e.type === 'unavailable-id' && forsøk < 5) { peer.destroy(); prøv(forsøk + 1); }
         else feil(new Error(feilTekst(e)));
       });
-      peer.on('connection', (kobling) => kobling.on('open', () => ok(innpakk(peer, kobling, 'vert', kode))));
+      peer.on('connection', (kobling) => {
+        let åpen = false;
+        kobling.on('open', () => { åpen = true; ok(innpakk(peer, kobling, 'vert', kode)); });
+        vedIceFeil(kobling, () => { if (!åpen) { kobling.close(); vedFeil(ICE_FEIL); } });
+      });
     };
     prøv(0);
   });
@@ -50,12 +63,16 @@ export function lagRom(vedKode) {
 export function bliMed(kode) {
   return new Promise((ok, feil) => {
     const peer = new Peer(SERVER);
-    const tidsavbrudd = setTimeout(() => { peer.destroy(); feil(new Error('Fant ikke rommet. Sjekk koden og at verten venter.')); }, 15000);
+    let fikkKontakt = false; // kontakt med formidlingsserveren
+    const stopp = (tekst) => { clearTimeout(tidsavbrudd); peer.destroy(); feil(new Error(tekst)); };
+    const tidsavbrudd = setTimeout(() => stopp(fikkKontakt ? ICE_FEIL : 'Fikk ikke kontakt med co-op-serveren. Prøv igjen.'), 25000);
     peer.on('open', () => {
+      fikkKontakt = true;
       const kobling = peer.connect(PREFIKS + kode.trim().toUpperCase(), { reliable: true });
       kobling.on('open', () => { clearTimeout(tidsavbrudd); ok(innpakk(peer, kobling, 'gjest', kode)); });
+      vedIceFeil(kobling, () => { if (!kobling.open) stopp(ICE_FEIL); });
     });
-    peer.on('error', (e) => { clearTimeout(tidsavbrudd); peer.destroy(); feil(new Error(feilTekst(e))); });
+    peer.on('error', (e) => stopp(feilTekst(e)));
   });
 }
 
