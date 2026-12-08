@@ -15,7 +15,7 @@ export function visHjem(rot, startModus) {
   rot.innerHTML = `
   <div class="meny">
     <header>
-      <div class="logo">CALL <span>OF</span> MATH</div>
+      <div class="logo">DUTY <span>OF</span> CALL</div>
       <div class="profil">
         <div class="lvl">${l}</div>
         <div><div class="pnavn">${p.navn} ${p.prestige ? `<span class="prestige">P${p.prestige}</span>` : ''}</div>
@@ -62,7 +62,7 @@ export function visHjem(rot, startModus) {
 }
 
 function velgSpiller(rot, ferdig) {
-  rot.innerHTML = `<div class="meny velg"><div class="logo">CALL <span>OF</span> MATH</div>
+  rot.innerHTML = `<div class="meny velg"><div class="logo">DUTY <span>OF</span> CALL</div>
     <h2>Hvem spiller?</h2>
     <div class="spillere">${['Joakim', 'Oscar'].map((n) => `<button class="knapp spiller">${n}</button>`).join('')}</div>
     <div class="annen"><input placeholder="Annet navn" maxlength="20"><button class="knapp sekundar ok">OK</button></div></div>`;
