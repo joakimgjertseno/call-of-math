@@ -56,7 +56,7 @@ export function lagHud(rot, { test = false } = {}) {
     pauseKnapp(fortsett, avslutt) { $('.fortsett').onclick = fortsett; $('.avslutt').onclick = avslutt; },
 
     // Kalles hver frame
-    oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli }) {
+    oppdater({ s, våpen, slots, døgn, kamera, kart, spredning, zombier, uav, heli, venn }) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
       if (sistPenger !== s.penger) { $('.cs-penger').textContent = test ? '$ ∞  TEST' : `$${s.penger}`; sistPenger = s.penger; }
       $('.cs-bolge').textContent = `BØLGE ${s.bølge}`;
@@ -84,7 +84,7 @@ export function lagHud(rot, { test = false } = {}) {
       const nå = performance.now();
       feed = feed.filter((f) => f.til > nå);
       $('.cs-feed').innerHTML = feed.map((f) => `<div>${f.tekst}${f.hode ? ' <b>✸</b>' : ''}</div>`).join('');
-      tegnRadar(ctx, kamera, kart, zombier, uav, heli, s);
+      tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn);
     },
     slutt(s, ferdig) {
       const sl = $('.sluttskjerm');
@@ -98,7 +98,7 @@ export function lagHud(rot, { test = false } = {}) {
 }
 
 const dir = new THREE.Vector3();
-function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s) {
+function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s, venn) {
   const W = RADAR, k = W / RADAR_M, p = kamera.position;
   kamera.getWorldDirection(dir);
   const vinkel = Math.atan2(dir.x, -dir.z); // radaren roterer med deg (fremover = opp)
@@ -138,6 +138,7 @@ function tegnRadar(ctx, kamera, kart, zombier, uav, heli, s) {
     ctx.fillStyle = z.userData.boss ? '#ff00aa' : '#ff3b30';
     ctx.beginPath(); ctx.arc(tx(z.position.x), tz(z.position.z), z.userData.boss ? 5 : 3, 0, 7); ctx.fill();
   }
+  if (venn) { ctx.fillStyle = '#4fc3ff'; ctx.beginPath(); ctx.arc(tx(venn.x), tz(venn.z), 4.5, 0, 7); ctx.fill(); }
   if (heli) { ctx.fillStyle = '#7fffd4'; ctx.beginPath(); ctx.arc(tx(heli.pos.x), tz(heli.pos.z), 4, 0, 7); ctx.fill(); }
   ctx.restore();
   // Spilleren i midten

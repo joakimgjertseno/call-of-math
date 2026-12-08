@@ -11,6 +11,8 @@ import { lagHud } from './hud.js';
 import { VÅPEN, VEKT } from './vapen.js';
 import { lagModell, PLASS } from './modeller.js';
 import { lagHelikopter } from './helikopter.js';
+import { lagMedspiller } from './medspiller.js';
+import { settReis } from './soldat.js';
 
 // Zombies i Vietnam. Du starter med pistol og kniv og tjener penger på drap.
 // Penger brukes på våpen som henger på veggene, ammo, UAV/helikopter (radio og nødbluss) og nye soner.
@@ -43,7 +45,11 @@ export const zombiesModus = {
   testTekst: 'Uendelig penger og ammo, fly med dobbelthopp.',
 };
 
-function start(rot, { profil, vedSlutt, test = false }) {
+// nett (co-op): { rolle: 'vert' | 'gjest', send, på, vedLukket, lukk, medNavn }.
+// Verten styrer zombiene, bølgene og sonene og sender tilstanden ~15 ganger i sekundet.
+// Gjesten viser zombiene, sender sine treff til verten og får penger for egne drap tilbake.
+function start(rot, { profil, vedSlutt, test = false, nett = null }) {
+  const vert = nett?.rolle === 'vert', gjest = nett?.rolle === 'gjest';
   // ---------- Oppsett ----------
   const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.15, 0.3, 1.0], fov: 74 });
   const { scene, kamera } = motor;
@@ -72,12 +78,13 @@ function start(rot, { profil, vedSlutt, test = false }) {
     nesteSkudd: 0, nesteStikk: 0, holder: false, spray: 0, sistSkudd: -9, ladesTil: 0, kikkert: false,
     punch: new THREE.Vector2(), // hvor mye rekylen har dratt kameraet (grader)
     uavTil: 0, heliTil: 0, fordeler: [], ladeFaktor: 1, fartBonus: 1, sone: '0,0', kjøpteSoner: 0, bossNr: 0,
+    nede: false, // co-op: død spiller ligger nede til neste bølge
   };
   let t = 0;
   if (test) s.penger = 999999; // testmodus: kjøp alt (betal() trekker ingenting)
   if (location.search.includes('debug')) {
     window.__com = {
-      s, kamera, spiller, kart, døgn, heli, spawn: (boss) => spawn(boss ? BOSSER[0] : null), gi: (p) => gi(p), tid: () => t,
+      s, kamera, spiller, kart, døgn, heli, skad: (z, n, h) => skad(z, n, h), spawn: (boss) => spawn(boss ? BOSSER[0] : null), gi: (p) => gi(p), tid: () => t,
       giVåpen: (id) => { s.primær = id; s.ammo[id] = { mag: VÅPEN[id].mag, reserve: VÅPEN[id].reserve }; s.slot = ''; velg('primær'); },
     };
   }
@@ -128,7 +135,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   const grad = Math.PI / 180;
   function skyt() {
     const id = aktivId();
-    if (!id || s.over || !spiller.låst || t < s.nesteSkudd || s.ladesTil) return;
+    if (!id || s.over || s.nede || !spiller.låst || t < s.nesteSkudd || s.ladesTil) return;
     const v = VÅPEN[id], a = s.ammo[id];
     if (a.mag <= 0) {
       s.holder = false;
@@ -179,6 +186,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
       else slutt = ray.ray.at(120, new THREE.Vector3());
     }
     spor(munning, slutt);
+    if (nett && Math.random() < 0.6) nett.send('skudd', [munning.x, munning.y, munning.z, slutt.x, slutt.y, slutt.z].map((v) => +v.toFixed(2)));
   }
   const zombieFor = (o) => { while (o && !s.zombier.includes(o)) o = o.parent; return o; };
   const erHode = (o, z) => { while (o && o !== z) { if (o === z.userData.hode) return true; o = o.parent; } return false; };
@@ -213,7 +221,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
 
   // ---------- Kniv ----------
   function stikk(tung) {
-    if (s.over || !spiller.låst || t < s.nesteStikk) return;
+    if (s.over || s.nede || !spiller.låst || t < s.nesteStikk) return;
     const k = tung ? KNIV.tung : KNIV.lett;
     s.nesteStikk = t + k.tid;
     vapen.stikk();
@@ -240,25 +248,28 @@ function start(rot, { profil, vedSlutt, test = false }) {
     gi(-pris);
     return true;
   }
-  function skad(z, mengde, hode) {
+  // hvem: 'meg' eller 'gjest' (vert som får treff fra gjesten), 'heli'
+  function skad(z, mengde, hode, hvem = 'meg') {
     if (!s.zombier.includes(z)) return;
+    if (gjest) { nett.send('treff', { id: z.userData.id, skade: mengde, hode }); blinkSoldat(z); hud.treff(hode); return; }
     z.userData.hp -= mengde;
     blinkSoldat(z);
-    hud.treff(hode);
-    if (z.userData.hp <= 0) drep(z, hode);
+    if (hvem === 'meg') hud.treff(hode);
+    if (z.userData.hp <= 0) drep(z, hode, hvem);
   }
-  function drep(z, hode) {
+  function drep(z, hode, hvem = 'meg') {
     s.zombier = s.zombier.filter((q) => q !== z);
     s.døende.push(z);
+    if (vert && z.userData.boss) nett.send('boss', { nr: z.userData.bossNr });
+    if (hvem === 'gjest') { nett.send('drap', { hode, boss: z.userData.boss }); if (z.userData.boss) bossDrept(z.userData.bossNr); return; }
     s.drap++;
     if (hode) s.hodeskudd++;
     xp(XP_DRAP);
     const våpen = aktivId() ? VÅPEN[aktivId()].navn : 'Kniv';
-    if (z.userData.boss) bossDrept(z);
+    if (z.userData.boss) bossDrept(z.userData.bossNr);
     else { gi(hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${våpen} ▸ Zombie`, hode); }
   }
-  function bossDrept(z) {
-    const nr = z.userData.bossNr;
+  function bossDrept(nr) { // i co-op får begge spillerne belønningen
     const b = BELØNNINGER[nr - 1];
     gi(500 * nr);
     hud.drap(`${BOSSER[(nr - 1) % BOSSER.length].navn} er nedkjempet`, false);
@@ -276,6 +287,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   function nyBølge() {
     if (s.bølge > 0) xp(XP_BØLGE);
     s.bølge++;
+    gjenoppliv();
     s.igjenÅSpawne = antallFor(s.bølge);
     s.nesteSpawn = t + 1.5;
     s.fart = fartFor(s.bølge);
@@ -288,7 +300,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
   }
 
   function spawnPunkt() {
-    const sp = spiller.pos;
+    const sp = medspillerLever() && Math.random() < 0.5 ? medspiller.pos : spiller.pos; // co-op: rundt en av spillerne
     for (let forsøk = 0; forsøk < 40; forsøk++) {
       let x, z, fraKanten = false;
       if (Math.random() < 0.6) { // opp av bakken et stykke unna deg
@@ -309,6 +321,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
     }
     return null;
   }
+  let nesteId = 1;
   function spawn(boss = null) {
     const p = spawnPunkt();
     if (!p) return false;
@@ -316,7 +329,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
     z.position.set(p.x, 0, p.z);
     const u = z.userData;
     const hp = boss ? hpFor(s.bølge) * 25 * (1 + 0.5 * (s.bossNr - 1)) : hpFor(s.bølge);
-    Object.assign(u, { hp, maxHp: hp, boss: !!boss, bossNr: s.bossNr, fartMod: boss ? 0.85 + 0.05 * s.bossNr : 0.9 + Math.random() * 0.2, sjekk: t + 1, sjekkPos: new THREE.Vector2(p.x, p.z), omvei: 0, side: 1 });
+    Object.assign(u, { id: nesteId++, bossIdx: boss ? BOSSER.indexOf(boss) : -1, hp, maxHp: hp, boss: !!boss, bossNr: s.bossNr, fartMod: boss ? 0.85 + 0.05 * s.bossNr : 0.9 + Math.random() * 0.2, sjekk: t + 1, sjekkPos: new THREE.Vector2(p.x, p.z), omvei: 0, side: 1 });
     if (p.fraKanten) reisSoldat(z, 99); // fra kanten går de rett inn
     scene.add(z);
     s.zombier.push(z);
@@ -332,12 +345,12 @@ function start(rot, { profil, vedSlutt, test = false }) {
     return b;
   }
   function flyttZombie(z, dt) {
-    const u = z.userData, p = z.position, sp = spiller.pos;
+    const u = z.userData, p = z.position;
+    const { pos: sp, støtte } = målFor(z);
     const r = 0.35 * z.scale.x;
     let klatrer = false;
     // Mål: spilleren, eller stigen opp til der spilleren står
     let mx = sp.x, mz = sp.z;
-    const støtte = spiller.tilstand.støtte;
     if (støtte?.adkomst && sp.y - u.y > 1.5) { mx = støtte.adkomst.x; mz = støtte.adkomst.z; }
     let dx = mx - p.x, dz = mz - p.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -377,6 +390,108 @@ function start(rot, { profil, vedSlutt, test = false }) {
     return fart;
   }
 
+  // ---------- Co-op ----------
+  const medspiller = nett ? lagMedspiller(scene, nett.medNavn) : null;
+  const annen = { nede: false, støtte: null, tilkoblet: !!nett };
+  const medspillerLever = () => !!(nett && annen.tilkoblet && medspiller.synlig && !annen.nede);
+  // Zombien går mot nærmeste spiller som lever
+  function målFor(z) {
+    const meg = { pos: spiller.pos, støtte: spiller.tilstand.støtte };
+    if (!medspillerLever()) return meg;
+    const venn = { pos: medspiller.pos, støtte: annen.støtte };
+    if (s.nede) return venn;
+    const p = z.position;
+    return Math.hypot(venn.pos.x - p.x, venn.pos.z - p.z) < Math.hypot(meg.pos.x - p.x, meg.pos.z - p.z) ? venn : meg;
+  }
+  function skadMeg(z, dt) {
+    if (s.nede) return;
+    const u = z.userData, sp = spiller.pos;
+    if (Math.hypot(sp.x - z.position.x, sp.z - z.position.z) < (u.boss ? 1.9 : 1.15) && Math.abs(sp.y - u.y) < 1.7) {
+      s.hp -= (u.boss ? 35 : 14) * dt;
+      s.sistSkadet = t;
+      hud.skadet();
+    }
+  }
+  function gjenoppliv() {
+    if (!s.nede) return;
+    s.nede = false; s.hp = s.maksHp;
+    hud.melding('DU ER TILBAKE', 'Ny bølge – full helse', 2.5);
+  }
+  let sendTil = 0;
+  function coopFrame(dt) {
+    medspiller.oppdater(dt);
+    if (t < sendTil) return;
+    sendTil = t + 1 / 15;
+    const p = spiller.pos, a = spiller.tilstand.støtte?.adkomst;
+    nett.send('pos', { p: [p.x, p.y, p.z, kamera.rotation.y, kamera.rotation.x].map((v) => +v.toFixed(3)), v: aktivId(), nede: s.nede, a: a ? { x: a.x, z: a.z } : null });
+    if (vert) {
+      const r = (v) => +v.toFixed(2);
+      nett.send('tilstand', {
+        z: s.zombier.map((z) => [z.userData.id, r(z.position.x), r(z.position.y), r(z.position.z), r(z.rotation.y), r(z.userData.reis), z.userData.bossIdx]),
+        b: s.bølge, i: s.igjenÅSpawne, d: +døgn.tid.toFixed(1), k: s.kjøpteSoner, å: [...kart.åpne],
+        h: heli.aktiv ? [r(heli.posisjon.x), r(heli.posisjon.y), r(heli.posisjon.z), r(heli.rotY), heli.skyter ? 1 : 0, r(Math.max(0, s.heliTil - t))] : null,
+      });
+    }
+  }
+  if (nett) {
+    nett.på('pos', (d) => { medspiller.sett(d.p, d.v, d.nede); annen.nede = d.nede; annen.støtte = d.a ? { adkomst: d.a } : null; });
+    nett.på('skudd', (d) => spor(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])));
+    nett.på('boss', (d) => bossDrept(d.nr));
+    nett.vedLukket(() => {
+      annen.tilkoblet = false;
+      medspiller.fjern();
+      if (gjest) { hud.melding('MISTET KONTAKTEN MED VERTEN', 'Runden er slutt', 4); slutt(); }
+      else hud.melding(`${nett.medNavn.toUpperCase()} KOBLET FRA`, 'Du spiller videre alene', 4);
+    });
+  }
+  if (vert) {
+    nett.på('treff', (d) => { const z = s.zombier.find((q) => q.userData.id === d.id); if (z) skad(z, d.skade, d.hode, 'gjest'); });
+    nett.på('sone', (id) => {
+      if (kart.åpne.has(id)) return;
+      s.kjøpteSoner++; kart.åpneSone(id, prisForSone(s.kjøpteSoner));
+      hud.melding(SONER[id].navn.toUpperCase(), `${nett.medNavn} åpnet et nytt område`, 2.5);
+    });
+    nett.på('heli', () => { if (s.heliTil <= t) { s.heliTil = t + HELI_TID; heli.start(spiller.pos); hud.melding('HELIKOPTER PÅ VEI', `${nett.medNavn} tilkalte det`, 2); } });
+  }
+  if (gjest) {
+    const gjestZ = new Map();
+    nett.på('tilstand', (d) => {
+      const finnes = new Set();
+      for (const [id, x, y, zz, ry, reis, bi] of d.z) {
+        finnes.add(id);
+        let z = gjestZ.get(id);
+        if (!z) {
+          z = lagSoldat(bi >= 0 ? BOSSER[bi] : null);
+          Object.assign(z.userData, { id, boss: bi >= 0, mål: new THREE.Vector3(x, y, zz) });
+          z.position.set(x, y, zz);
+          scene.add(z); s.zombier.push(z); gjestZ.set(id, z);
+        }
+        z.userData.mål.set(x, y, zz);
+        z.rotation.y = ry;
+        settReis(z, reis);
+      }
+      for (const [id, z] of gjestZ) if (!finnes.has(id)) { gjestZ.delete(id); s.zombier = s.zombier.filter((q) => q !== z); s.døende.push(z); }
+      if (d.b > s.bølge) {
+        if (s.bølge > 0) xp(XP_BØLGE);
+        s.bølge = d.b; s.fart = fartFor(d.b);
+        gjenoppliv();
+        hud.melding(erBoss(d.b) ? `BOSS: ${BOSSER[(d.b / 10 - 1) % BOSSER.length].navn.toUpperCase()}` : `BØLGE ${d.b}`, '', 3);
+      }
+      s.igjenÅSpawne = d.i;
+      if (Math.abs(døgn.tid - d.d) > 2) døgn.tid = d.d;
+      s.kjøpteSoner = d.k;
+      for (const id of d.å) if (!kart.åpne.has(id)) kart.åpneSone(id, prisForSone(d.k));
+      heli.vis(d.h);
+      s.heliTil = d.h ? t + d.h[5] : 0;
+    });
+    nett.på('drap', (d) => {
+      s.drap++; if (d.hode) s.hodeskudd++;
+      xp(XP_DRAP);
+      if (!d.boss) { gi(d.hode ? PENGER_HODESKUDD : PENGER_DRAP); hud.drap(`${aktivId() ? VÅPEN[aktivId()].navn : 'Kniv'} ▸ Zombie`, d.hode); }
+    });
+    nett.på('slutt', () => slutt());
+  }
+
   // ---------- Kjøp (E) ----------
   // Finner det nærmeste du kan kjøpe/bruke, med tekst til HUD-en
   function kjøpHer() {
@@ -406,7 +521,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
       if (s.heliTil > t) return { tekst: 'Helikopteret er allerede i lufta', pris: 0, gjør: null };
       return {
         tekst: 'E – Tilkall helikopter (30 s)', pris: HELI_PRIS, under: 'Sirkler over deg og skyter zombiene',
-        gjør: () => { s.heliTil = t + HELI_TID; heli.start(spiller.pos); hud.melding('HELIKOPTER PÅ VEI', 'Dørskytteren tar dem ovenfra', 2); },
+        gjør: () => { if (gjest) return nett.send('heli', 1), hud.melding('HELIKOPTER PÅ VEI', 'Dørskytteren tar dem ovenfra', 2); s.heliTil = t + HELI_TID; heli.start(spiller.pos); hud.melding('HELIKOPTER PÅ VEI', 'Dørskytteren tar dem ovenfra', 2); },
       };
     }
     const sp_ = kart.sperringVed(sp);
@@ -414,7 +529,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
       const pris = prisForSone(s.kjøpteSoner);
       return {
         tekst: `E – Åpne ${SONER[sp_.sone].navn}`, pris,
-        gjør: () => { s.kjøpteSoner++; kart.åpneSone(sp_.sone, prisForSone(s.kjøpteSoner)); hud.melding(SONER[sp_.sone].navn.toUpperCase(), 'Nytt område er åpnet', 2.5); },
+        gjør: () => { s.kjøpteSoner++; kart.åpneSone(sp_.sone, prisForSone(s.kjøpteSoner)); if (gjest) nett.send('sone', sp_.sone); hud.melding(SONER[sp_.sone].navn.toUpperCase(), 'Nytt område er åpnet', 2.5); },
       };
     }
     return null;
@@ -453,12 +568,12 @@ function start(rot, { profil, vedSlutt, test = false }) {
   // ---------- Løkke ----------
   let sistPunch = new THREE.Vector2();
   motor.start((dt) => {
-    if (pause.på || s.over) return;
+    if (s.over || (pause.på && !nett)) return; // co-op: verden går videre selv om du pauser
     t += dt;
     const id = aktivId();
     const sp = spiller.pos;
     spiller.tilstand.fartFaktor = (VEKT[id] || 1.05) * kart.fartFaktor(sp) * s.fartBonus * (s.kikkert ? 0.5 : 1);
-    spiller.oppdater(dt, t);
+    spiller.oppdater(dt, t, !s.nede);
     s.sone = soneVed(sp.x, sp.z);
     if (s.ladesTil && t >= s.ladesTil) ferdigLadet();
     if (s.holder && id && VÅPEN[id].auto) skyt();
@@ -471,9 +586,11 @@ function start(rot, { profil, vedSlutt, test = false }) {
     sistPunch.copy(s.punch);
 
     // Helse kommer sakte tilbake
-    if (t - s.sistSkadet > HELSE_IGJEN.vent) s.hp = Math.min(s.maksHp, s.hp + HELSE_IGJEN.perSek * dt);
+    if (!s.nede && t - s.sistSkadet > HELSE_IGJEN.vent) s.hp = Math.min(s.maksHp, s.hp + HELSE_IGJEN.perSek * dt);
 
-    // Bølger
+    if (nett) coopFrame(dt);
+    // Bølger (bare verten/alene – gjesten får dem fra verten)
+    if (!gjest) {
     if (s.bølge === 0 && t > 3) nyBølge();
     if (s.igjenÅSpawne > 0 && t >= s.nesteSpawn && s.zombier.length < MAKS_LEVENDE) {
       if (spawn()) s.igjenÅSpawne--;
@@ -484,39 +601,47 @@ function start(rot, { profil, vedSlutt, test = false }) {
       hud.melding(`BØLGE ${s.bølge} RYDDET`, 'Neste bølge om 8 sekunder', 3);
     }
     if (s.pauseTil && t >= s.pauseTil) { s.pauseTil = 0; nyBølge(); }
+    }
 
     // Zombiene
     for (const z of s.zombier) {
       const u = z.userData;
+      if (gjest) { // posisjonen kommer fra verten; skade på meg regnes ut her
+        z.position.lerp(u.mål, Math.min(1, dt * 10));
+        u.y = z.position.y;
+        if (u.reis >= 1) { skadMeg(z, dt); animerSoldat(z, t, dt, s.fart / 2); }
+        else if (Math.random() < dt * 6) jord.utløs(new THREE.Vector3(z.position.x, 0.1, z.position.z), 0x5a4630);
+        continue;
+      }
       if (u.reis < 1) {
         reisSoldat(z, dt);
         if (Math.random() < dt * 6) jord.utløs(new THREE.Vector3(z.position.x, 0.1, z.position.z), 0x5a4630);
         continue;
       }
       const fart = flyttZombie(z, dt);
-      const avstand = Math.hypot(sp.x - z.position.x, sp.z - z.position.z);
-      if (avstand < (u.boss ? 1.9 : 1.15) && Math.abs(sp.y - u.y) < 1.7) {
-        s.hp -= (u.boss ? 35 : 14) * dt;
-        s.sistSkadet = t;
-        hud.skadet();
-      }
+      skadMeg(z, dt);
       animerSoldat(z, t, dt, fart / 2);
     }
     // Zombier skyver hverandre litt fra hverandre
-    for (let i = 0; i < s.zombier.length; i++) for (let j = i + 1; j < s.zombier.length; j++) {
+    if (!gjest) for (let i = 0; i < s.zombier.length; i++) for (let j = i + 1; j < s.zombier.length; j++) {
       const a = s.zombier[i].position, b = s.zombier[j].position;
       const ddx = a.x - b.x, ddz = a.z - b.z, d = Math.hypot(ddx, ddz);
       if (d < 0.8 && d > 0.001) { const k = (0.8 - d) / 2 / d; a.x += ddx * k; a.z += ddz * k; b.x -= ddx * k; b.z -= ddz * k; }
     }
     for (let i = s.døende.length - 1; i >= 0; i--) if (animerDød(s.døende[i], dt)) { scene.remove(s.døende[i]); s.døende.splice(i, 1); }
-    if (s.hp <= 0) return slutt();
+    if (s.hp <= 0 && !s.nede) {
+      if (!nett || !medspillerLever()) return slutt(); // alene, eller begge er nede
+      s.nede = true; s.hp = 0; s.holder = false; sikt(false);
+      hud.melding('DU ER NEDE', `${nett.medNavn} må holde ut – du er tilbake neste bølge`, 4);
+    }
+    if (vert && s.nede && !medspillerLever()) { nett.send('slutt', s.bølge); return slutt(); }
 
     // Helikopteret
-    if (s.heliTil > t || heli.aktiv) {
+    if (!gjest && (s.heliTil > t || heli.aktiv)) {
       heli.oppdater(dt, t, sp, s.heliTil > t, s.zombier, (z, fra) => {
         const mål = z.position.clone().setY(z.userData.y + 1.2 * z.scale.y);
         spor(fra, mål, 0xfff0b0);
-        skad(z, 45, false);
+        skad(z, 45, false, 'heli');
       });
     }
 
@@ -539,6 +664,7 @@ function start(rot, { profil, vedSlutt, test = false }) {
       spredning: w ? spredning(w) + Math.hypot(s.punch.x, s.punch.y) * 0.3 : 1,
       uav: s.uavTil > t ? s.uavTil - t : 0,
       heli: s.heliTil > t ? { igjen: s.heliTil - t, pos: heli.posisjon } : null,
+      venn: medspiller?.synlig ? medspiller.pos : null,
     });
   });
   spiller.lås();
@@ -552,6 +678,6 @@ function start(rot, { profil, vedSlutt, test = false }) {
     if (!test) lagreProfil(profil); // testrunder gir ingen rekorder
     spiller.lås_opp();
     hud.pause(false);
-    hud.slutt(s, () => { motor.rydd(); vedSlutt(); });
+    hud.slutt(s, () => { nett?.lukk(); motor.rydd(); vedSlutt(); });
   }
 }

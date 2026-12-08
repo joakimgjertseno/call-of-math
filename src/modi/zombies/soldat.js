@@ -129,6 +129,14 @@ export function animerSoldat(z, t, dt, fart = 1) {
 
 export const blinkSoldat = (z) => { z.userData.blink = 0.08; };
 
+// Co-op-gjest: sett hvor langt zombien har kommet opp av bakken (fra verten)
+export function settReis(z, r) {
+  const u = z.userData;
+  if (r >= 1) { if (u.reis < 1) { u.reis = 1; u.kropp.position.y = 0; u.kropp.rotation.x = 0; } return; }
+  u.reis = Math.max(0, r - 0.001);
+  reisSoldat(z, 0.0022);
+}
+
 // Faller bakover og synker i bakken. Returnerer true når ferdig.
 export function animerDød(z, dt) {
   const u = z.userData;

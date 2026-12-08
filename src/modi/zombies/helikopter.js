@@ -41,6 +41,17 @@ export function lagHelikopter(scene) {
       senter.copy(spillerPos);
       g.position.set(senter.x + Math.cos(vinkel) * 120, HØYDE + 10, senter.z + Math.sin(vinkel) * 120);
     },
+    // Co-op-gjest: vis helikopteret der verten sier det er (null = skjul)
+    vis(pos) {
+      g.visible = !!pos;
+      if (!pos) return;
+      g.position.lerp(new THREE.Vector3(pos[0], pos[1], pos[2]), 0.5);
+      g.rotation.set(0, pos[3], -0.15);
+      rotor.rotation.y += 0.9; halerotor.rotation.x += 1.1;
+      glimt.visible = pos[4] === 1;
+    },
+    get rotY() { return g.rotation.y; },
+    get skyter() { return glimt.visible; },
     // iTjeneste = false: flyr bort. skyt(zombie, fra) kalles for hvert skudd.
     oppdater(dt, t, spillerPos, iTjeneste, zombier, skyt) {
       if (!aktiv) return;

@@ -209,7 +209,8 @@ export function lagSpiller(motor, valg = {}) {
     pos, kontroll, vapen, tilstand: s,
     get låst() { return s.låst; },
     get aktiv() { return vapen.aktiv; },
-    lås: () => kontroll.lock(),
+    // Uten klikk (f.eks. når co-op starter av seg selv) nekter nettleseren musa; da vises pausemenyen i stedet
+    lås: () => { const r = motor.renderer.domElement.requestPointerLock?.(); if (r?.catch) r.catch(() => {}); },
     lås_opp: () => kontroll.unlock(),
     oppdater,
     plukkOpp,
