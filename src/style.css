@@ -180,3 +180,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fordeler span.snart { border-color: var(--gull); color: var(--gull); }
 .fordeler span.utgått { opacity: .45; text-decoration: line-through; }
 .gg .cs-feed { top: 70px; }
+.ffa-tid { color: #f0e6c8; }
+.ffa-plasser { display: flex; gap: 10px; justify-content: flex-end; font-size: 13px; color: var(--dempet); margin-bottom: 4px; }
+.ffa-plasser .aktiv { color: #fff; font-weight: 700; }
+.gg-lobby .velger { display: flex; flex-wrap: wrap; gap: 6px; }
+.gg-lobby .romliste { margin: 8px auto; max-width: 420px; text-align: left; }
+.gg-lobby .romliste div { padding: 4px 8px; background: rgba(255,255,255,.05); margin-bottom: 4px; }
+.gg-lobby .romliste small { color: var(--dempet); margin-left: 6px; }

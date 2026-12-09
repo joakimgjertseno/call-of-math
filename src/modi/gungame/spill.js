@@ -8,53 +8,59 @@ import { lagDøgn } from '../zombies/dognrytme.js';
 import { VÅPEN, VEKT, sprengSkade } from '../zombies/vapen.js';
 import { lagModell, PLASS } from '../zombies/modeller.js';
 import { lagMedspiller } from '../zombies/medspiller.js';
-import { byggArena, ARENA } from './arena.js';
-import { STIGE, KNIVTRINN, KNIV, RESPAWN_SEK, HELSE_IGJEN, BOTNIVÅ, BOTNAVN, etterDrap } from './regler.js';
+import { byggArena } from './arena.js';
+import { STIGE, KNIV, RESPAWN_SEK, HELSE_IGJEN, BOTNIVÅ, BOTNAVN, etterDrap, FFA, HOVEDVÅPEN, SEKUNDÆR, BOWIE_SKALA } from './regler.js';
 import { nyAi, oppdaterBot } from './bot.js';
 import { lagHud, våpenNavn } from './hud.js';
 import { SIKTE } from '../../spill/sikte.js';
 
-// Selve GunGame-runden.
-// oppsett = { bots: 0–10, vansk: 'lett' | 'middels' | 'vanskelig', hp: 1–100 }
-// nett (co-op) = { rolle: 'vert' | 'gjest', send, på, vedLukket, lukk, medNavn } – eller null når du spiller alene.
+// Selve runden i GunGame og Free for all (samme bane, våpen, bots og nettkode – bare reglene er ulike).
+// oppsett = { modus: 'gungame' | 'ffa', bots: 0–10, vansk: 'lett' | 'middels' | 'vanskelig', hp: 1–100 }
+// spillere = [{ id, navn, våpen: [hoved, sekundær] }] – menneskene i runden (våpen bare i Free for all)
+// nett = gruppe fra coop.js ({ rolle, send, sendTil, på, vedLukket, lukk }) – eller null når du spiller alene.
 //
 // Verten (eller du alene) bestemmer alt: helse, drap, våpentrinn, bots og respawn.
-// Gjesten styrer bare sin egen bevegelse, sender treffene sine til verten og får tilstanden tilbake ~15 ganger i sekundet.
-// Alle deltakere har id: 'v' (verten / deg alene), 'g' (gjesten), 'b0'…'b9' (bots).
+// Gjestene styrer bare sin egen bevegelse og sitt våpenbytte, sender treffene sine til verten og får tilstanden tilbake ~15 ganger i sekundet.
+// Alle deltakere har id: 'v' (verten / deg alene), 'g1'…'g3' (gjester), 'b0'…'b9' (bots).
 const XP_DRAP = 10, XP_SEIER = 100;
 const UNIFORMER = [0x6b3a2a, 0x2f4a5c, 0x5c4a2f, 0x4a2f5c, 0x2f5c4a, 0x5c2f3a, 0x3a3a3a, 0x6a5a3a, 0x2a3f2a, 0x4f4f6a];
 
-export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
+export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null, spillere = null, megId = 'v' }) {
   const vert = !nett || nett.rolle === 'vert', gjest = nett?.rolle === 'gjest';
   const maksHp = oppsett.hp, botNivå = BOTNIVÅ[oppsett.vansk];
+  const ffa = oppsett.modus === 'ffa';
+  spillere ||= [{ id: 'v', navn: profil.navn, våpen: oppsett.våpen }];
 
   // ---------- Oppsett ----------
   const motor = lagMotor(rot, { eksponering: 1.0, glød: [0.15, 0.3, 1.0], fov: 74 });
   const { scene, kamera } = motor;
   kamera.rotation.order = 'YXZ';
-  const arena = byggArena(scene);
+  const arena = byggArena(scene, { halvdeler: ffa ? 2 : 1 });
   const døgn = lagDøgn(scene, kamera, motor.renderer, { start: 95 }); // fast formiddagssol
   motor.vedRydd(() => døgn.rydd());
   const gnister = lagGnister(scene);
   const spiller = lagSpiller(motor, {
     start: new THREE.Vector3(0, 0, 20),
     hindringer: arena.hindringer,
-    grenser: { minX: -ARENA + 0.6, maxX: ARENA - 0.6, minZ: -ARENA + 0.6, maxZ: ARENA - 0.6 },
+    grenser: { minX: -arena.gx + 0.6, maxX: arena.gx - 0.6, minZ: -arena.gz + 0.6, maxZ: arena.gz - 0.6 },
     våpenValg: { lag: () => lagModell('pistol'), plass: PLASS.pistol },
     egneVåpentaster: true, kanKaste: false,
   });
   const vapen = spiller.vapen;
-  const hud = lagHud(rot);
+  const hud = lagHud(rot, { ffa });
 
   // ---------- Deltakere ----------
-  // styres: 'lokal' (deg), 'nett' (den andre spilleren), 'ai' (bot hos verten), 'fjern' (bot hos gjesten)
-  function deltaker(id, navn, styres, farge) {
+  // styres: 'lokal' (deg), 'nett' (en annen spiller), 'ai' (bot hos verten), 'fjern' (bot hos gjesten)
+  // våpen: [hoved, sekundær] og aktiv: 0 | 1 (Free for all). vid = våpenet i hånda nå.
+  function deltaker(id, navn, styres, farge, våpen = null) {
     const d = {
       id, navn, styres, type: styres === 'lokal' ? 'meg' : styres === 'nett' ? 'spiller' : 'bot',
       pos: new THREE.Vector3(), yaw: 0, pitch: 0, kne: false, hp: maksHp, maksHp, nivå: 0,
       død: false, respawnTil: 0, drap: 0, dødsfall: 0, sistSkadet: -99, sistSkadetAv: null,
       stikk: 0, sistStikk: -99, sistSkudd: -99, hørt: false, beveger: false,
+      våpen: våpen || ['ak', 'pistol'], aktiv: 0,
     };
+    d.vid = ffa ? d.våpen[0] : STIGE[0];
     if (styres !== 'lokal') {
       d.figur = lagMedspiller(scene, navn, { uniform: farge, navnFarge: '#ff9a8a', navnGjennomVegg: false });
       if (styres === 'nett' || styres === 'fjern') d.pos = d.figur.pos; // treffes der du ser figuren
@@ -63,18 +69,22 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     return d;
   }
   const deltakere = [];
-  const navnV = gjest ? nett.medNavn : profil.navn, navnG = gjest ? profil.navn : nett?.medNavn;
-  deltakere.push(deltaker('v', navnV, vert ? 'lokal' : 'nett', 0x2f4a6a));
-  if (nett) deltakere.push(deltaker('g', navnG, gjest ? 'lokal' : 'nett', 0x2f4a6a));
-  for (let i = 0; i < oppsett.bots; i++) deltakere.push(deltaker(`b${i}`, BOTNAVN[i], vert ? 'ai' : 'fjern', UNIFORMER[i]));
+  for (const sp of spillere) deltakere.push(deltaker(sp.id, sp.navn, sp.id === megId ? 'lokal' : 'nett', 0x2f4a6a, sp.våpen));
+  const tilfeldig = (liste) => liste[Math.floor(Math.random() * liste.length)];
+  for (let i = 0; i < oppsett.bots; i++) deltakere.push(deltaker(`b${i}`, BOTNAVN[i], vert ? 'ai' : 'fjern', UNIFORMER[i], [tilfeldig(HOVEDVÅPEN), tilfeldig(Object.keys(SEKUNDÆR))]));
   const meg = deltakere.find((d) => d.styres === 'lokal');
   meg.pos = spiller.pos; // samme vektor: spillerkontrollen flytter deg
   const finn = (id) => deltakere.find((d) => d.id === id);
+  // Våpenet i hånda: trinnet på stigen i GunGame, valgt våpen i Free for all
+  const våpenId = (d) => (ffa ? d.vid : STIGE[d.nivå]);
+  const erKnivId = (id) => id === 'kniv' || id === 'bowie';
+  // Kniven på F: Bowie hvis du valgte den som sekundærvåpen
+  const knivFor = (d) => (ffa && d.våpen[1] === 'bowie' ? 'bowie' : 'kniv');
   const øye = (d) => new THREE.Vector3(d.pos.x, d.pos.y + (d.kne ? 0.9 : 1.6), d.pos.z);
 
   const s = {
     over: false, holder: false, nesteSkudd: 0, nesteStikk: 0, spray: 0, sistSkudd: -9, ladesTil: 0, mag: 0,
-    kikkert: false, punch: new THREE.Vector2(), xp: 0, tavle: false,
+    kikkert: false, punch: new THREE.Vector2(), xp: 0, tavle: false, mager: {}, // mager: kuler igjen per våpen (Free for all)
   };
   let t = 0;
   if (location.search.includes('debug')) window.__com = { s, deltakere, meg, kamera, spiller, arena, tid: () => t, skad: (...a) => skad(...a), drep: (...a) => drep(...a) };
@@ -119,8 +129,9 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
   }
 
   // ---------- Ditt våpen ----------
-  const aktivId = () => STIGE[meg.nivå];
-  const erKniv = () => meg.nivå === KNIVTRINN;
+  const aktivId = () => våpenId(meg);
+  const erKniv = () => erKnivId(aktivId());
+  vapen.knivSkala(knivFor(meg) === 'bowie' ? BOWIE_SKALA : 1);
   function taFram() {
     sikt(false);
     s.ladesTil = 0; vapen.lad(false); s.spray = 0;
@@ -128,12 +139,19 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     const id = aktivId();
     vapen.byttModell({ lag: () => lagModell(VÅPEN[id].modell), plass: PLASS[id] });
     vapen.settAktiv('våpen');
-    s.mag = VÅPEN[id].mag;
+    s.mag = ffa ? s.mager[id] ?? VÅPEN[id].mag : VÅPEN[id].mag;
     s.nesteSkudd = t + 0.35;
+  }
+  // Free for all: 1 = hovedvåpen, 2 = sekundærvåpen (musehjulet bytter)
+  function bytt(i) {
+    if (!ffa || i === meg.aktiv || meg.død || s.over) return;
+    if (!erKniv()) s.mager[aktivId()] = s.mag;
+    meg.aktiv = i; meg.vid = meg.våpen[i];
+    taFram();
   }
   let visteNivå = 0;
   function sjekkNivå() { // nivået kan endres av drap, knivstikk eller (for gjesten) av verten
-    if (meg.nivå === visteNivå) return;
+    if (ffa || meg.nivå === visteNivå) return;
     const opp = meg.nivå > visteNivå;
     visteNivå = meg.nivå;
     taFram();
@@ -230,7 +248,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     vapen.stikk();
     const mål = nærmesteForan(meg, kamera.rotation.y);
     if (mål) {
-      skad(mål, 0, false, meg, true);
+      skad(mål, 0, false, meg, knivFor(meg));
       gnister.utløs(mål.pos.clone().setY(mål.pos.y + 1.1), 0x8a1a10);
     }
   }
@@ -246,6 +264,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
   }
 
   // ---------- Skade, drap og nivåer (bare verten bestemmer) ----------
+  // kniv = false | 'kniv' | 'bowie'
   function skad(mål, mengde, hode, skytter, kniv) {
     if (s.over || mål.død || skytter.død) return;
     if (skytter === meg && mål !== meg) hud.treff(hode);
@@ -253,8 +272,9 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     mål.sistSkadet = t; mål.sistSkadetAv = skytter.id;
     if (mål === meg) hud.skadet();
     if (kniv) {
-      // To stikk dreper alltid. Det første tar halve helsa (men aldri livet).
-      if (mål.stikk >= 1 && t - mål.sistStikk < KNIV.glemmer) return drep(mål, skytter, true, false);
+      // Bowie dreper på ett stikk. Ellers dreper to stikk alltid; det første tar halve helsa (men aldri livet).
+      if (kniv === 'bowie') return drep(mål, skytter, kniv, false);
+      if (mål.stikk >= 1 && t - mål.sistStikk < KNIV.glemmer) return drep(mål, skytter, kniv, false);
       mål.stikk = 1; mål.sistStikk = t;
       mål.hp = Math.max(Math.min(mål.hp, 0.5), mål.hp - mål.maksHp / 2);
       return;
@@ -267,18 +287,20 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     offer.død = true; offer.hp = 0; offer.dødsfall++; offer.respawnTil = t + RESPAWN_SEK; offer.stikk = 0;
     const selv = offer === drapsmann; // sprengte seg selv: ingen opprykk
     if (!selv) drapsmann.drap++;
-    const våpen = kniv ? 'Kniv' : våpenNavn(STIGE[drapsmann.nivå]);
-    const r = selv ? { drapsmann: drapsmann.nivå, offer: offer.nivå, vinner: false } : etterDrap(drapsmann.nivå, offer.nivå, kniv);
+    const våpen = våpenNavn(kniv || våpenId(drapsmann));
+    // GunGame: stigen (kniv-drap sender offeret 3 tilbake). Free for all: først til FFA.mål drap.
+    const r = selv || ffa ? { drapsmann: drapsmann.nivå, offer: offer.nivå, vinner: ffa && drapsmann.drap >= FFA.mål } : etterDrap(drapsmann.nivå, offer.nivå, kniv);
     drapsmann.nivå = r.drapsmann; offer.nivå = r.offer;
-    const tekst = `${drapsmann.navn} <span>[${våpen}]</span> ${offer.navn}${hode ? ' <b>✸</b>' : ''}${kniv && !r.vinner ? ' <i>−3</i>' : ''}`;
+    const tilbake = kniv && !ffa && !r.vinner;
+    const tekst = `${drapsmann.navn} <span>[${våpen}]</span> ${offer.navn}${hode ? ' <b>✸</b>' : ''}${tilbake ? ' <i>−3</i>' : ''}`;
     feed(tekst, drapsmann === meg || offer === meg);
     if (drapsmann === meg && !selv) xp(XP_DRAP);
-    const dødTekst = selv ? `Du sprengte deg selv (${våpen})` : `Drept av ${drapsmann.navn} (${våpen})${kniv ? ' – 3 våpen tilbake' : ''}`;
+    const dødTekst = selv ? `Du sprengte deg selv (${våpen})` : `Drept av ${drapsmann.navn} (${våpen})${tilbake ? ' – 3 våpen tilbake' : ''}`;
     if (offer === meg) dø(dødTekst);
     if (vert && nett) {
       nett.send('feed', tekst);
-      if (offer.id === 'g') nett.send('død', dødTekst);
-      if (drapsmann.id === 'g' && !selv) nett.send('drap', 1);
+      if (offer.styres === 'nett') nett.sendTil(offer.id, 'død', dødTekst);
+      if (drapsmann.styres === 'nett' && !selv) nett.sendTil(drapsmann.id, 'drap', 1);
     }
     if (r.vinner) slutt(drapsmann);
   }
@@ -289,10 +311,11 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     vapen.vis(false);
     hud.død(true, tekst);
   }
-  function levIgjen(p, yaw) { // du respawner
+  function levIgjen(p, yaw) { // du respawner (med hovedvåpenet og fulle magasiner i Free for all)
     spiller.teleporter(p, yaw);
     hud.død(false);
     vapen.vis(true);
+    if (ffa) { s.mager = {}; meg.aktiv = 0; meg.vid = meg.våpen[0]; }
     taFram();
   }
 
@@ -311,21 +334,23 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
       levIgjen(new THREE.Vector3(p.x, 0, p.z), yaw);
     } else if (d.styres === 'ai') {
       d.pos.set(p.x, 0, p.z); d.ai = nyAi();
+      if (ffa) d.vid = d.våpen[0]; // bots holder seg til hovedvåpenet (kniven har de på F)
       d.figur.sett([p.x, 0, p.z, yaw, 0], modellFor(d), false, { direkte: true });
     } else if (d.styres === 'nett') { // gjesten flytter seg selv
+      if (ffa) { d.aktiv = 0; d.vid = d.våpen[0]; }
       d.figur.sett([p.x, 0, p.z, yaw, 0], modellFor(d), false, { direkte: true });
       d.ignorerPosTil = t + 0.5;
-      nett.send('spawn', [p.x, 0, p.z, yaw]);
+      nett.sendTil(d.id, 'spawn', [p.x, 0, p.z, yaw]);
     }
   }
-  const modellFor = (d) => (d.nivå === KNIVTRINN ? null : VÅPEN[STIGE[d.nivå]].modell);
+  const modellFor = (d) => (erKnivId(våpenId(d)) ? null : VÅPEN[våpenId(d)].modell);
   // Alle starter spredt utover
   // (gjesten venter til den sier «klar», ellers kan startposisjonen komme før den lytter)
   if (vert) for (const d of deltakere) { d.død = true; if (d.styres === 'nett') d.respawnTil = Infinity; else respawn(d); }
 
   // ---------- Bots (hos verten) ----------
   const verden = {
-    deltakere, arena, t: 0, øye,
+    deltakere, arena, t: 0, øye, våpenId, erKnivId,
     skyt(b, dir, v, førsteHagl) {
       b.sistSkudd = t;
       const fra = øye(b);
@@ -338,7 +363,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
       if (førsteHagl) spor(b.figur.munning(munning), h.punkt);
       if (v.eksplosjon) eksplosjon(h.punkt, b, v, h.mål);
     },
-    stikk(b, mål) { skad(mål, 0, false, b, true); },
+    stikk(b, mål) { skad(mål, 0, false, b, knivFor(b)); },
   };
 
   // ---------- Co-op ----------
@@ -349,45 +374,59 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     const r = (v) => +v.toFixed(3);
     if (gjest) {
       const p = spiller.pos;
-      nett.send('pos', { p: [p.x, p.y, p.z, kamera.rotation.y, kamera.rotation.x].map(r), kne: spiller.tilstand.kne, spor: sporUt, skjøt: t - meg.sistSkudd < 0.3 });
+      nett.send('pos', { p: [p.x, p.y, p.z, kamera.rotation.y, kamera.rotation.x].map(r), kne: spiller.tilstand.kne, spor: sporUt, skjøt: t - meg.sistSkudd < 0.3, v: meg.vid });
     } else {
       nett.send('tilstand', {
         d: deltakere.map((d) => [d.id, r(d.pos.x), r(d.pos.y), r(d.pos.z), r(d.styres === 'lokal' ? kamera.rotation.y : d.yaw), r(d.styres === 'lokal' ? kamera.rotation.x : d.pitch),
-          (d.styres === 'lokal' ? spiller.tilstand.kne : d.kne) ? 1 : 0, Math.ceil(d.hp * 10) / 10, d.nivå, d.død ? 1 : 0, d.drap, d.dødsfall, t - d.sistSkudd < 1.5 ? 1 : 0]),
+          (d.styres === 'lokal' ? spiller.tilstand.kne : d.kne) ? 1 : 0, Math.ceil(d.hp * 10) / 10, d.nivå, d.død ? 1 : 0, d.drap, d.dødsfall, t - d.sistSkudd < 1.5 ? 1 : 0, d.vid]),
         spor: sporUt,
       });
     }
     sporUt = [];
   }
+  // Mistet kontakten med en gjest: fjern den (gjesten: runden er over når verten er borte)
+  function fjernSpiller(id) {
+    if (s.over) return;
+    if (gjest) return slutt(null, 'Mistet kontakten med verten');
+    const g = finn(id);
+    if (!g) return;
+    g.figur.fjern();
+    deltakere.splice(deltakere.indexOf(g), 1);
+    hud.melding(`${g.navn.toUpperCase()} KOBLET FRA`, 'Dere andre spiller videre', 4);
+    nett.send('borte', id);
+  }
+  // En spiller som lukker fanen merkes ofte først etter lang tid, så den regnes som borte etter BORTE_SEK uten meldinger
+  const BORTE_SEK = 20;
+  function sjekkBorte() {
+    if (gjest) { if (t - (meg.sistHørtVert ?? t) > BORTE_SEK) fjernSpiller('v'); return; }
+    for (const d of deltakere) if (d.styres === 'nett' && d.sistHørt !== undefined && t - d.sistHørt > BORTE_SEK) fjernSpiller(d.id);
+  }
   if (nett) {
-    nett.vedLukket(() => {
-      if (s.over) return;
-      if (gjest) return slutt(null, 'Mistet kontakten med verten');
-      const g = finn('g');
-      g.figur.fjern();
-      deltakere.splice(deltakere.indexOf(g), 1);
-      hud.melding(`${nett.medNavn.toUpperCase()} KOBLET FRA`, 'Du spiller videre mot botene', 4);
-    });
+    nett.vedLukket((id) => fjernSpiller(id));
     nett.på('feed', (tekst) => feed(tekst, false));
+    nett.på('borte', (id) => { const g = finn(id); if (g && g !== meg) { g.figur.fjern(); deltakere.splice(deltakere.indexOf(g), 1); } });
   }
   if (vert && nett) {
-    nett.på('pos', (d) => {
-      const g = finn('g');
+    nett.på('pos', (d, id) => {
+      const g = finn(id);
+      if (g) g.sistHørt = t;
       if (!g || g.død || t < (g.ignorerPosTil || 0)) return;
+      if (ffa && g.våpen.includes(d.v)) g.vid = d.v;
       g.figur.sett(d.p, modellFor(g), false, { kne: d.kne });
       g.yaw = d.p[3]; g.pitch = d.p[4]; g.kne = d.kne;
       if (d.skjøt) g.sistSkudd = t;
       for (const q of d.spor || []) spor(new THREE.Vector3(q[0], q[1], q[2]), new THREE.Vector3(q[3], q[4], q[5]), false);
     });
-    nett.på('klar', () => { const g = finn('g'); if (g?.respawnTil === Infinity) g.respawnTil = t; });
-    nett.på('treff', (d) => {
-      const g = finn('g'), mål = finn(d.id);
-      if (g && mål && !g.død) skad(mål, d.skade, d.hode, g, d.kniv);
+    nett.på('klar', (_, id) => { const g = finn(id); if (g?.respawnTil === Infinity) g.respawnTil = t; });
+    nett.på('treff', (d, id) => {
+      const g = finn(id), mål = finn(d.id);
+      if (g && mål && !g.død) skad(mål, d.skade, d.hode, g, d.kniv && knivFor(g));
     });
   }
   if (gjest) {
     nett.på('tilstand', (m) => {
-      for (const [id, x, y, z, yaw, pitch, kne, hp, nivå, død, drap, dødsfall, hørt] of m.d) {
+      meg.sistHørtVert = t;
+      for (const [id, x, y, z, yaw, pitch, kne, hp, nivå, død, drap, dødsfall, hørt, vid] of m.d) {
         const d = finn(id);
         if (!d) continue;
         if (d === meg) {
@@ -397,7 +436,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
           continue;
         }
         const varDød = d.død;
-        Object.assign(d, { yaw, pitch, kne: !!kne, hp, nivå, død: !!død, drap, dødsfall, hørt: !!hørt });
+        Object.assign(d, { yaw, pitch, kne: !!kne, hp, nivå, død: !!død, drap, dødsfall, hørt: !!hørt, vid });
         d.figur.sett([x, y, z, yaw, pitch], modellFor(d), !!død, { kne: !!kne, direkte: varDød && !død });
       }
       for (const q of m.spor || []) spor(new THREE.Vector3(q[0], q[1], q[2]), new THREE.Vector3(q[3], q[4], q[5]), false);
@@ -408,7 +447,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
       levIgjen(new THREE.Vector3(x, y, z), yaw);
     });
     nett.på('drap', () => xp(XP_DRAP));
-    nett.på('slutt', (id) => slutt(finn(id)));
+    nett.på('slutt', ({ id, grunn }) => slutt(finn(id), grunn));
     meg.død = true; meg.respawnTil = Infinity; // til verten sender startplassen
     nett.send('klar', 1);
   }
@@ -420,7 +459,10 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     if (pause.på || e.repeat || !spiller.låst) return;
     if (e.code === 'KeyR') lad();
     if (e.code === 'KeyF' || e.code === 'KeyV') stikk();
+    if (e.code === 'Digit1') bytt(0);
+    if (e.code === 'Digit2') bytt(1);
   });
+  motor.lytt(window, 'wheel', (e) => { if (spiller.låst && !pause.på) bytt(meg.aktiv ? 0 : 1); });
   motor.lytt(window, 'keyup', (e) => { if (e.code === 'Tab') hud.tavle(false); });
   motor.lytt(window, 'mousedown', (e) => {
     if (!spiller.låst) return;
@@ -435,10 +477,12 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
   // ---------- Løkke ----------
   const sistPunch = new THREE.Vector2();
   taFram();
-  hud.melding('GUN GAME', 'Drep for å få neste våpen. Siste trinn: kniv.', 3);
+  if (ffa) hud.melding('FREE FOR ALL', `Først til ${FFA.mål} drap · 1/2 bytter våpen`, 3);
+  else hud.melding('GUN GAME', 'Drep for å få neste våpen. Siste trinn: kniv.', 3);
   motor.start((dt) => {
     if (s.over || (pause.på && !nett)) return;
     t += dt; verden.t = t;
+    if (ffa && vert && t >= FFA.minutter * 60) return slutt([...deltakere].sort((a, b) => b.drap - a.drap || a.dødsfall - b.dødsfall)[0], 'Tida er ute');
     const id = aktivId(), v = erKniv() ? null : VÅPEN[id];
     spiller.tilstand.fartFaktor = (VEKT[id] || 1.05) * (s.kikkert ? 0.6 : 1);
     spiller.oppdater(dt, t, !meg.død);
@@ -468,7 +512,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
       for (const d of deltakere) if (d.død && d.figur && d.styres !== 'fjern') d.figur.sett([d.pos.x, d.pos.y, d.pos.z, d.yaw, 0], modellFor(d), true, { direkte: true });
     }
     for (const d of deltakere) d.figur?.oppdater(dt);
-    if (nett) coopFrame();
+    if (nett) { coopFrame(); sjekkBorte(); }
 
     for (let i = spor_.length - 1; i >= 0; i--) if (t > spor_[i].til) { scene.remove(spor_[i].l); spor_[i].l.geometry.dispose(); spor_.splice(i, 1); }
     gnister.oppdater(dt);
@@ -480,6 +524,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
       våpen: v && { navn: v.navn, mag: s.mag, maks: v.mag, lader: !!s.ladesTil },
       spredning: v ? spredning(v) + Math.hypot(s.punch.x, s.punch.y) * 0.3 : 1,
       respawnOm: meg.død && meg.respawnTil < Infinity ? Math.max(0, meg.respawnTil - t) : null,
+      tidIgjen: ffa ? Math.max(0, FFA.minutter * 60 - t) : null,
     });
   });
   spiller.lås();
@@ -490,7 +535,7 @@ export function startSpill(rot, { profil, vedSlutt, oppsett, nett = null }) {
     if (s.over) return;
     s.over = true;
     sikt(false);
-    if (vert && nett && vinner) nett.send('slutt', vinner.id);
+    if (vert && nett && vinner) nett.send('slutt', { id: vinner.id, grunn });
     if (vinner === meg) xp(XP_SEIER);
     lagreProfil(profil);
     spiller.lås_opp();

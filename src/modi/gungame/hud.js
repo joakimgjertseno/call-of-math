@@ -1,26 +1,28 @@
 import * as THREE from 'three';
 import { VÅPEN } from '../zombies/vapen.js';
-import { STIGE } from './regler.js';
-import { ARENA } from './arena.js';
+import { STIGE, FFA } from './regler.js';
 
-// HUD for GunGame (samme CS-stil som Zombies): våpenstigen øverst, radar oppe til venstre,
-// helse og ammo nede, drapsliste oppe til høyre, poengtavle på Tab og en egen dødsskjerm.
+// HUD for GunGame og Free for all (samme CS-stil som Zombies): våpenstigen (GunGame) eller drap og tid (Free for all) øverst,
+// radar oppe til venstre, helse og ammo nede, drapsliste oppe til høyre, poengtavle på Tab og en egen dødsskjerm.
 const RADAR = 180;
-export const våpenNavn = (id) => (id === 'kniv' ? 'Kniv' : VÅPEN[id].navn);
+export const våpenNavn = (id) => (id === 'kniv' ? 'Kniv' : id === 'bowie' ? 'Bowie-kniv' : VÅPEN[id].navn);
 const kort = { pistol: 'Pistol', mp: 'MP', hagle: 'Hagle', m16: 'M16', ak: 'AK', bazooka: 'Bazooka', lmg: 'LMG', sniper: 'Sniper', armbrost: 'Armbrøst', kniv: 'Kniv' };
 
-export function lagHud(rot) {
+const tid = (sek) => `${Math.floor(sek / 60)}:${String(Math.floor(sek % 60)).padStart(2, '0')}`;
+
+export function lagHud(rot, { ffa = false } = {}) {
   const el = document.createElement('div');
   el.className = 'hud cs gg';
   el.innerHTML = `
     <div class="cs-sikte"><i class="o"></i><i class="n"></i><i class="v"></i><i class="h"></i></div>
     <div class="kikkert skjult"></div><div class="cs-prikk skjult"></div>
     <div class="cs-venstre"><canvas class="cs-radar" width="${RADAR}" height="${RADAR}"></canvas></div>
-    <div class="gg-stige">${STIGE.map((id, i) => `<div data-i="${i}"><small>${i + 1}</small>${kort[id]}</div>`).join('')}</div>
+    ${ffa ? '<div class="gg-stige"><div class="aktiv ffa-drap"></div><div class="ffa-tid"></div></div>'
+    : `<div class="gg-stige">${STIGE.map((id, i) => `<div data-i="${i}"><small>${i + 1}</small>${kort[id]}</div>`).join('')}</div>`}
     <div class="gg-leder"></div>
     <div class="cs-feed"></div>
     <div class="cs-hp"><span class="kors">+</span><b class="hp-tall">100</b><div class="cs-hpbar"><div></div></div></div>
-    <div class="cs-ammo"><div class="cs-vnavn"></div><div><b class="mag">0</b><span class="res"></span></div></div>
+    <div class="cs-ammo">${ffa ? '<div class="ffa-plasser"></div>' : ''}<div class="cs-vnavn"></div><div><b class="mag">0</b><span class="res"></span></div></div>
     <div class="melding"><div class="m1"></div><div class="m2"></div></div>
     <div class="treffmerke"></div>
     <div class="skadeblink"></div>
@@ -28,17 +30,20 @@ export function lagHud(rot) {
     <div class="gg-tavle skjult"></div>
     <div class="pause skjult"><h2>PAUSE</h2><button class="knapp fortsett">Fortsett</button><button class="knapp sekundar avslutt">Avslutt runden</button>
       <p class="kontroller">WASD gå · 2×W sprint · Shift kne (dukk bak dekning) · Mellomrom hopp · Klikk skyt · Høyreklikk (hold) sikt inn · R lad<br>
-      F kniv (når som helst) · Tab poengtavle · P pause<br>
-      Drap = neste våpen · Kniv-drap sender offeret 3 våpen tilbake · Siste trinn: drep med kniven for å vinne</p></div>
+      F kniv (når som helst) · Tab poengtavle · P pause${ffa ? ' · 1/2 eller musehjul bytt våpen' : ''}<br>
+      ${ffa ? `Alle mot alle · Først til ${FFA.mål} drap, ellers flest drap etter ${FFA.minutter} min · Bowie-kniven dreper på ett stikk`
+    : 'Drap = neste våpen · Kniv-drap sender offeret 3 våpen tilbake · Siste trinn: drep med kniven for å vinne'}</p></div>
     <div class="sluttskjerm skjult"></div>`;
   rot.appendChild(el);
   const $ = (q) => el.querySelector(q);
   const ctx = $('.cs-radar').getContext('2d');
   let meldingTil = 0, feed = [], sistNivå = -1;
 
-  const tavle = (deltakere) => `<table><tr><th>Spiller</th><th>Våpen</th><th>Drap</th><th>Død</th></tr>${[...deltakere]
-    .sort((a, b) => b.nivå - a.nivå || b.drap - a.drap)
-    .map((d) => `<tr class="${d.type === 'meg' ? 'meg' : ''}"><td>${d.navn}</td><td>${d.nivå + 1}. ${våpenNavn(STIGE[d.nivå])}</td><td>${d.drap}</td><td>${d.dødsfall}</td></tr>`).join('')}</table>`;
+  // Rekkefølge: høyest på stigen (GunGame) eller flest drap (Free for all)
+  const sortert = (deltakere) => [...deltakere].sort(ffa ? (a, b) => b.drap - a.drap || a.dødsfall - b.dødsfall : (a, b) => b.nivå - a.nivå || b.drap - a.drap);
+  const våpenTekst = (d) => (ffa ? våpenNavn(d.vid) : `${d.nivå + 1}. ${våpenNavn(STIGE[d.nivå])}`);
+  const tavle = (deltakere) => `<table><tr><th>Spiller</th><th>Våpen</th><th>Drap</th><th>Død</th></tr>${sortert(deltakere)
+    .map((d) => `<tr class="${d.type === 'meg' ? 'meg' : ''}"><td>${d.navn}</td><td>${våpenTekst(d)}</td><td>${d.drap}</td><td>${d.dødsfall}</td></tr>`).join('')}</table>`;
 
   return {
     melding(a, b, sek) { $('.m1').textContent = a; $('.m2').textContent = b; $('.melding').classList.add('vis'); meldingTil = performance.now() + sek * 1000; },
@@ -52,23 +57,27 @@ export function lagHud(rot) {
     død(på, av = '') { $('.gg-dod').classList.toggle('skjult', !på); if (på) $('.av').textContent = av; },
 
     // Kalles hver frame
-    oppdater({ meg, deltakere, våpen, kamera, arena, spredning, respawnOm }) {
+    oppdater({ meg, deltakere, våpen, kamera, arena, spredning, respawnOm, tidIgjen }) {
       if (performance.now() > meldingTil) $('.melding').classList.remove('vis');
       $('.hp-tall').textContent = Math.max(0, Math.ceil(meg.hp));
       $('.cs-hpbar div').style.width = Math.max(0, (meg.hp / meg.maksHp) * 100) + '%';
       $('.cs-hp').classList.toggle('lav', meg.hp < meg.maksHp * 0.35);
-      if (meg.nivå !== sistNivå) {
+      if (ffa) {
+        $('.ffa-drap').textContent = `${meg.drap} / ${FFA.mål} drap`;
+        $('.ffa-tid').textContent = tid(tidIgjen);
+        $('.ffa-plasser').innerHTML = meg.våpen.map((id, i) => `<span class="${i === meg.aktiv ? 'aktiv' : ''}">${i + 1} ${våpenNavn(id)}</span>`).join('');
+      } else if (meg.nivå !== sistNivå) {
         sistNivå = meg.nivå;
         el.querySelectorAll('.gg-stige div').forEach((d, i) => { d.className = i < meg.nivå ? 'ferdig' : i === meg.nivå ? 'aktiv' : ''; });
       }
-      const leder = [...deltakere].sort((a, b) => b.nivå - a.nivå || b.drap - a.drap)[0];
-      $('.gg-leder').textContent = leder === meg ? 'Du leder' : `Leder: ${leder.navn} (${leder.nivå + 1}. ${våpenNavn(STIGE[leder.nivå])})`;
+      const leder = sortert(deltakere)[0];
+      $('.gg-leder').textContent = leder === meg ? 'Du leder' : `Leder: ${leder.navn} (${ffa ? `${leder.drap} drap` : våpenTekst(leder)})`;
       if (våpen) {
         $('.cs-vnavn').textContent = våpen.navn;
         $('.mag').textContent = våpen.lader ? '…' : våpen.mag;
         $('.res').textContent = '/ ∞';
         $('.mag').classList.toggle('tom', våpen.mag <= Math.floor(våpen.maks * 0.2));
-      } else { $('.cs-vnavn').textContent = 'Kniv – siste trinn'; $('.mag').textContent = '–'; $('.res').textContent = ''; }
+      } else { $('.cs-vnavn').textContent = ffa ? våpenNavn(meg.vid) : 'Kniv – siste trinn'; $('.mag').textContent = '–'; $('.res').textContent = ''; }
       el.style.setProperty('--gap', `${4 + spredning * 9}px`);
       if (respawnOm !== null) $('.igjen').textContent = `Tilbake om ${Math.ceil(respawnOm)} …`;
       const nå = performance.now();
@@ -101,7 +110,7 @@ function tegnRadar(ctx, kamera, arena, deltakere) {
   ctx.translate(W / 2, W / 2);
   ctx.rotate(-vinkel);
   const tx = (x) => (x - p.x) * k, tz = (z) => (z - p.z) * k;
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.strokeRect(tx(-ARENA), tz(-ARENA), ARENA * 2 * k, ARENA * 2 * k);
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.strokeRect(tx(-arena.gx), tz(-arena.gz), arena.gx * 2 * k, arena.gz * 2 * k);
   ctx.fillStyle = 'rgba(200,200,180,0.35)';
   for (const h of arena.hindringer) if (h.hx * h.hz > 0.3 && h.hx < 20 && h.hz < 20) ctx.fillRect(tx(h.x - h.hx), tz(h.z - h.hz), h.hx * 2 * k, h.hz * 2 * k);
   for (const d of deltakere) {
