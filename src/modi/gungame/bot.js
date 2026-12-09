@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { VÅPEN, VEKT } from '../zombies/vapen.js';
-import { STIGE, KNIVTRINN, KNIV, REKKEVIDDE } from './regler.js';
-import { ARENA } from './arena.js';
+import { KNIV, REKKEVIDDE } from './regler.js';
 
 // Bot-hjernen. Hver bot er en vanlig deltaker (samme felt som spillerne) med et ekstra b.ai-objekt.
 // Den går mellom punkter i arenaen, ser bare det som ikke er skjult bak dekning, snur seg mot den
 // nærmeste fienden, venter litt (reaksjonstid) og skyter med en unøyaktighet som avhenger av vanskelighetsgraden.
-// På kniv-trinnet løper den rett mot nærmeste fiende.
-// verden = { deltakere, arena, t, skyt(b, retning), stikk(b), øye(d) }
+// Med kniv i hånda (siste trinn i GunGame) løper den rett mot nærmeste fiende.
+// verden = { deltakere, arena, t, skyt(b, retning), stikk(b), øye(d), våpenId(d), erKnivId(id) }
 const GÅ = 4.6, R = 0.4, STEG = 0.45;
 const tmp = new THREE.Vector3(), retning = new THREE.Vector3();
 
@@ -20,7 +19,7 @@ export function nyAi() {
 
 export function oppdaterBot(b, dt, verden) {
   const { t, arena } = verden, ai = b.ai, nivå = b.botNivå;
-  const id = STIGE[b.nivå], v = id === 'kniv' ? null : VÅPEN[id];
+  const id = verden.våpenId(b), knivtrinn = verden.erKnivId(id), v = knivtrinn ? null : VÅPEN[id];
   const øye = verden.øye(b);
 
   // ---------- Hvem ser jeg? ----------
@@ -38,7 +37,6 @@ export function oppdaterBot(b, dt, verden) {
   if (mål !== ai.mål) { ai.mål = mål; ai.reagerTil = t + nivå.reaksjon * (0.8 + Math.random() * 0.5); }
 
   // ---------- Hvor skal jeg gå? ----------
-  const knivtrinn = b.nivå === KNIVTRINN;
   let ønsket = null; // retning å gå i (x, z), eller null = stå
   let fart = GÅ * nivå.fart * (VEKT[id] || 1.05);
   if (mål && !knivtrinn && bestD < (REKKEVIDDE[id] || 30)) {
@@ -75,8 +73,8 @@ export function oppdaterBot(b, dt, verden) {
     const px = h.hx + R - Math.abs(ex), pz = h.hz + R - Math.abs(ez);
     if (px > 0 && pz > 0) { if (px < pz) b.pos.x += Math.sign(ex) * px; else b.pos.z += Math.sign(ez) * pz; }
   }
-  b.pos.x = THREE.MathUtils.clamp(b.pos.x, -ARENA + 0.8, ARENA - 0.8);
-  b.pos.z = THREE.MathUtils.clamp(b.pos.z, -ARENA + 0.8, ARENA - 0.8);
+  b.pos.x = THREE.MathUtils.clamp(b.pos.x, -arena.gx + 0.8, arena.gx - 0.8);
+  b.pos.z = THREE.MathUtils.clamp(b.pos.z, -arena.gz + 0.8, arena.gz - 0.8);
   let bakke = 0;
   for (const h of arena.hindringer) if (Math.abs(b.pos.x - h.x) < h.hx + R * 0.6 && Math.abs(b.pos.z - h.z) < h.hz + R * 0.6 && h.topp <= b.pos.y + STEG && h.topp > bakke) bakke = h.topp;
   if (b.pos.y > bakke) { ai.fy -= 18 * dt; b.pos.y = Math.max(bakke, b.pos.y + ai.fy * dt); } else { b.pos.y = bakke; ai.fy = 0; }

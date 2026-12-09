@@ -36,3 +36,11 @@ export function etterDrap(nivåDrapsmann, nivåOffer, medKniv) {
   }
   return { drapsmann: Math.min(KNIVTRINN, nivåDrapsmann + 1), offer: nivåOffer, vinner: false };
 }
+
+// ---------- Free for all (bruker samme bane-, bot- og våpenkode som GunGame) ----------
+// Alle mot alle med to våpen du velger før start. Først til MÅL drap vinner, ellers flest drap når tida er ute.
+// Kniv (F når som helst): to stikk dreper. Bowie-kniven dreper på ett stikk.
+export const FFA = { mål: 30, minutter: 10 };
+export const HOVEDVÅPEN = ['mp', 'hagle', 'm16', 'ak', 'lmg', 'sniper', 'armbrost', 'bazooka'];
+export const SEKUNDÆR = { pistol: 'Pistol', kniv: 'Kniv', bowie: 'Bowie-kniv' };
+export const BOWIE_SKALA = 1.5; // Bowie-kniven er større i hånda
